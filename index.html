@@ -247,6 +247,15 @@
         #app-update-toast button { min-height: 36px; padding: 0 12px; border-radius: 10px; border: 0; cursor: pointer; font-weight: 700; background: #334155; color: #fff; }
         #app-update-toast button[data-a=go] { background: #c8102e; }
         @media (min-width: 1024px) { #app-update-toast { bottom: 20px; } }
+        /* ===== FOTOS I VÍDEOS (activitat) ===== */
+        #media-busy { position: fixed; inset: 0; z-index: 95; background: rgba(2,6,23,.7); display: none; align-items: center; justify-content: center; padding: 20px; }
+        #media-busy.open { display: flex; }
+        .mb-card { background: #fff; border-radius: 18px; padding: 18px; width: 100%; max-width: 380px; text-align: center; }
+        .mb-title { font-weight: 800; color: #0f172a; margin-bottom: 12px; font-size: 15px; }
+        .mb-barwrap { height: 10px; background: #e2e8f0; border-radius: 6px; overflow: hidden; }
+        #mb-bar { height: 100%; width: 0; background: #7c3aed; transition: width .2s; }
+        .mb-sub { font-size: 12.5px; color: #475569; margin-top: 10px; min-height: 16px; }
+        .mb-note { font-size: 11px; color: #94a3b8; margin-top: 6px; }
         /* ===== DIAGNÒSTIC DEL DRIVE ===== */
         #drive-diag { position: fixed; inset: 0; z-index: 70; background: rgba(2,6,23,.6); display: none; align-items: flex-end; justify-content: center; }
         #drive-diag.open { display: flex; }
@@ -453,6 +462,16 @@
             <div class="dd-head"><b>Diagnòstic del Drive</b><button type="button" id="dd-close" aria-label="Tancar">&times;</button></div>
             <pre id="dd-out">Comprovant…</pre>
             <div class="dd-actions"><button type="button" id="dd-copy">Copiar informe</button><button type="button" id="dd-rerun">Tornar a comprovar</button></div>
+        </div>
+    </div>
+
+    <!-- ACTIVITAT AMB FOTOS I VÍDEOS (pujada/descàrrega) -->
+    <div id="media-busy" class="no-print" role="alertdialog" aria-live="polite">
+        <div class="mb-card">
+            <div class="mb-title" id="mb-title"></div>
+            <div class="mb-barwrap"><div id="mb-bar"></div></div>
+            <div class="mb-sub" id="mb-sub"></div>
+            <div class="mb-note">No tanquis l'app mentre treballa.</div>
         </div>
     </div>
 
@@ -1101,11 +1120,20 @@
 
         const APPS_SCRIPT_TEMPLATE = `const FOLDER_NAME = "Banc_Margaritense_Atletic";
 const PDF_SUBFOLDER_NAME = "Sessions_PDF";
+const MEDIA_SUBFOLDER_NAME = "Media";
+const BACKUP_SUBFOLDER_NAME = "Copies_seguretat";
 const FILE_NAME = "banc_exercicis_sessions.json";
+const BACKUP_DAYS = 14;
 
 function getMainFolder() {
   const folders = DriveApp.getFoldersByName(FOLDER_NAME);
   return folders.hasNext() ? folders.next() : DriveApp.createFolder(FOLDER_NAME);
+}
+
+function getSubFolder(name) {
+  const main = getMainFolder();
+  const it = main.getFoldersByName(name);
+  return it.hasNext() ? it.next() : main.createFolder(name);
 }
 
 function getOrCreateDataFile() {
@@ -1127,6 +1155,76 @@ function getOrCreateDataFile() {
   }
 }
 
+function jsonOut(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function cleanId(id) {
+  return String(id || "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 64);
+}
+
+// Còpia de seguretat diària del banc (una per dia, es guarden els últims BACKUP_DAYS dies)
+function dailyBackup(file) {
+  try {
+    const folder = getSubFolder(BACKUP_SUBFOLDER_NAME);
+    const day = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+    const name = "banc_" + day + ".json";
+    if (!folder.getFilesByName(name).hasNext()) {
+      file.makeCopy(name, folder);
+    }
+    const limit = new Date().getTime() - BACKUP_DAYS * 24 * 3600 * 1000;
+    const all = folder.getFiles();
+    while (all.hasNext()) {
+      const f = all.next();
+      if (f.getDateCreated().getTime() < limit) f.setTrashed(true);
+    }
+  } catch (err) {}
+}
+
+// ---- Fotos i vídeos com a fitxers apart (trossos de text) ----
+function mediaList() {
+  const folder = getSubFolder(MEDIA_SUBFOLDER_NAME);
+  const ids = [];
+  const it = folder.getFiles();
+  while (it.hasNext()) {
+    const n = it.next().getName();
+    if (n.slice(-5) === ".meta") ids.push(n.slice(0, -5));
+  }
+  return { ids: ids };
+}
+
+function mediaGet(id, part) {
+  id = cleanId(id);
+  part = parseInt(part || "0", 10);
+  const folder = getSubFolder(MEDIA_SUBFOLDER_NAME);
+  const m = folder.getFilesByName(id + ".meta");
+  if (!m.hasNext()) return { status: "error", message: "not_found" };
+  const meta = JSON.parse(m.next().getBlob().getDataAsString());
+  const f = folder.getFilesByName(id + "." + part);
+  if (!f.hasNext()) return { status: "error", message: "part_missing" };
+  return { status: "ok", id: id, part: part, total: meta.total, size: meta.size, data: f.next().getBlob().getDataAsString() };
+}
+
+function mediaPut(p) {
+  const id = cleanId(p.id);
+  const part = parseInt(p.part, 10);
+  const total = parseInt(p.total, 10);
+  if (!id || isNaN(part) || isNaN(total) || typeof p.data !== "string") {
+    return { status: "error", message: "bad_request" };
+  }
+  const folder = getSubFolder(MEDIA_SUBFOLDER_NAME);
+  const name = id + "." + part;
+  const old = folder.getFilesByName(name);
+  while (old.hasNext()) old.next().setTrashed(true);
+  folder.createFile(name, p.data, MimeType.PLAIN_TEXT);
+  if (part === total - 1) {
+    const oldMeta = folder.getFilesByName(id + ".meta");
+    while (oldMeta.hasNext()) oldMeta.next().setTrashed(true);
+    folder.createFile(id + ".meta", JSON.stringify({ total: total, size: parseInt(p.size, 10) || 0 }), MimeType.PLAIN_TEXT);
+  }
+  return { status: "ok" };
+}
+
 function savePdfToDrive(fileName, base64Data, teamFolderName) {
   const mainFolder = getMainFolder();
   const pdfFolders = mainFolder.getFoldersByName(PDF_SUBFOLDER_NAME);
@@ -1139,7 +1237,6 @@ function savePdfToDrive(fileName, base64Data, teamFolderName) {
     targetFolder = teamFolders.hasNext() ? teamFolders.next() : pdfRoot.createFolder(cleanTeam);
   }
 
-  // Eliminar còpia prèvia amb el mateix nom per evitar duplicats en reenviar la mateixa sessió
   const existing = targetFolder.getFilesByName(fileName);
   while (existing.hasNext()) {
     existing.next().setTrashed(true);
@@ -1148,21 +1245,20 @@ function savePdfToDrive(fileName, base64Data, teamFolderName) {
   const decoded = Utilities.base64Decode(base64Data);
   const blob = Utilities.newBlob(decoded, MimeType.PDF, fileName);
   const created = targetFolder.createFile(blob);
-  return {
-    status: "ok",
-    fileId: created.getId(),
-    fileUrl: created.getUrl(),
-    fileName: fileName
-  };
+  return { status: "ok", fileId: created.getId(), fileUrl: created.getUrl(), fileName: fileName };
 }
 
 function doGet(e) {
   try {
+    const action = e && e.parameter ? e.parameter.action : "";
+    if (action === "ping") return jsonOut({ status: "ok", version: 2 });
+    if (action === "media_list") return jsonOut(mediaList());
+    if (action === "media") return jsonOut(mediaGet(e.parameter.id, e.parameter.part));
     const file = getOrCreateDataFile();
     const content = file.getBlob().getDataAsString();
     return ContentService.createTextOutput(content).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ error: err.toString() })).setMimeType(ContentService.MimeType.JSON);
+    return jsonOut({ error: err.toString() });
   }
 }
 
@@ -1174,20 +1270,29 @@ function doPost(e) {
       parsed = JSON.parse(raw);
     } catch (parseErr) {}
 
+    if (parsed && parsed.action === "media_put") {
+      return jsonOut(mediaPut(parsed));
+    }
+
     if (parsed && parsed.action === "upload_pdf" && parsed.pdfBase64) {
       const safeName = parsed.fileName || ("Sessio_" + new Date().getTime() + ".pdf");
       const teamFolder = parsed.teamName || "";
-      const res = savePdfToDrive(safeName, parsed.pdfBase64, teamFolder);
-      return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
+      return jsonOut(savePdfToDrive(safeName, parsed.pdfBase64, teamFolder));
     }
 
+    // Desar el banc: només si és un banc vàlid (mai sobreescriure amb dades trencades)
+    if (!parsed || !Array.isArray(parsed.exercises) || !Array.isArray(parsed.sessions)) {
+      return jsonOut({ status: "error", message: "banc_invalid" });
+    }
     const file = getOrCreateDataFile();
+    dailyBackup(file);
     file.setContent(raw);
-    return ContentService.createTextOutput(JSON.stringify({ status: "ok" })).setMimeType(ContentService.MimeType.JSON);
+    return jsonOut({ status: "ok", exercises: parsed.exercises.length, sessions: parsed.sessions.length, bytes: raw.length });
   } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: err.toString() })).setMimeType(ContentService.MimeType.JSON);
+    return jsonOut({ status: "error", message: err.toString() });
   }
-}`;
+}
+`;
 
         function getDriveUrl() {
             if (DRIVE_WEBAPP_URL && DRIVE_WEBAPP_URL.trim() !== '') return DRIVE_WEBAPP_URL.trim();
@@ -1302,7 +1407,7 @@ function doPost(e) {
             }
 
             try {
-                const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+                const res = await fetch(url + (url.indexOf('?') > -1 ? '&' : '?') + '_=' + Date.now(), { method: 'GET', redirect: 'follow', cache: 'no-store' });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const data = await res.json();
                 if (data && !data.error) {
@@ -1361,9 +1466,11 @@ function doPost(e) {
                 // Només fusionem des del Drive quan no és una eliminació directa i assegurant que no recuperem cap element esborrat
                 if (!skipRemoteMerge) {
                     try {
-                        const getRes = await fetch(url, { method: 'GET', redirect: 'follow' });
+                        const getRes = await fetch(url + (url.indexOf('?') > -1 ? '&' : '?') + '_=' + Date.now(), { method: 'GET', redirect: 'follow', cache: 'no-store' });
+                        if (!getRes.ok) throw new Error('El Drive no respon (HTTP ' + getRes.status + ')');
                         if (getRes.ok) {
                             const remote = await getRes.json();
+                            if (remote && remote.error) throw new Error('El Drive ha respost amb error: ' + remote.error);
                             if (remote && !remote.error) {
                                 if (Array.isArray(remote.deletedExerciseIds)) {
                                     bankState.deletedExerciseIds = [...new Set([...(bankState.deletedExerciseIds || []), ...remote.deletedExerciseIds])];
@@ -1378,27 +1485,30 @@ function doPost(e) {
                                 updateBankBadge();
                             }
                         }
-                    } catch (mergeErr) {}
+                    } catch (mergeErr) {
+                        // Si no es pot llegir el Drive, NO es puja res (evita sobreescriure'l amb dades incompletes)
+                        throw new Error('No s\'ha pogut llegir el Drive abans de desar: ' + ((mergeErr && mergeErr.message) || 'error'));
+                    }
                 }
 
+                if (window.__mediaPrepareForPush) await window.__mediaPrepareForPush();
                 deduplicateExistingBank();
                 const payload = JSON.stringify(bankState);
-                await fetch(url, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: payload
-                });
+                if (payload.length > 35 * 1024 * 1024) throw new Error('El banc pesa massa (' + (payload.length / 1048576).toFixed(0) + ' MB) i no es pot pujar');
+                await window.__safeBankPost(url, payload);
+                const ver = await window.__verifyDrive();
+                if (!ver.ok) throw new Error('El Drive no confirma el desat (falten ' + ver.missing + ' elements). Torna-ho a provar');
 
                 if (statusEl) {
-                    statusEl.innerHTML = `<i class="fa-brands fa-google-drive text-emerald-400"></i> Desat al Google Drive (${bankState.exercises.length} exercicis)!`;
+                    statusEl.innerHTML = `<i class="fa-brands fa-google-drive text-emerald-400"></i> Desat i verificat al Drive (${bankState.exercises.length} exercicis, ${bankState.sessions.length} sessions)`;
                 }
                 return true;
             } catch (err) {
                 console.error('Error pujant al Drive:', err);
                 if (statusEl) {
-                    statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-300"></i> Desat localment, però error pujant al Drive`;
+                    statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-300"></i> Desat localment · NO pujat al Drive`;
                 }
+                if (window.__mediaToast) window.__mediaToast('No s\'ha pujat al Drive: ' + ((err && err.message) || 'error'), true);
                 return false;
             }
         }
@@ -4553,6 +4663,7 @@ function doPost(e) {
                 var vids = (json.match(/data:video\//g) || []).length, imgs = (json.match(/data:image\//g) || []).length;
                 L.push('', 'AQUEST DISPOSITIU', 'Exercicis: ' + bankState.exercises.length + ' · Sessions: ' + bankState.sessions.length,
                     'Mida del banc: ' + mbs(json.length), 'Vídeos incrustats: ' + vids + ' · Imatges incrustades: ' + imgs);
+                try { var ms = window.__mediaStats ? await window.__mediaStats() : null; if (ms) L.push('Fitxers de foto/vídeo al dispositiu: ' + ms.count + ' (' + mbs(ms.bytes) + ') · pendents de pujar al Drive: ' + ms.pending); } catch (e) {}
                 var heavy = bankState.exercises.map(function (e) { return { t: String(e.title || e.desc || '?').slice(0, 34), n: JSON.stringify(e).length }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 4);
                 L.push('Exercicis més pesants: ' + heavy.map(function (x) { return x.t + ' (' + mbs(x.n) + ')'; }).join(' | '));
                 var sh = bankState.sessions.map(function (s) { return { t: String((s.fields && (s.fields.equipo + ' ' + (s.fields.sesion_num || ''))) || s.sessionKey || '?').slice(0, 30), n: JSON.stringify(s).length }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 3);
@@ -4627,6 +4738,220 @@ function doPost(e) {
                 }).catch(function () {});
             });
         }
+    })();
+    </script>
+
+    <script id="media-offload">
+    /* Fotos i vídeos fora del fitxer del banc: el banc només duu miniatures i referències; els originals viuen
+       com a fitxers a la carpeta «Media» del Drive i es descarreguen (i queden guardats al dispositiu) quan es necessiten. */
+    (function () {
+        'use strict';
+        try { if (typeof IS_READ_ONLY !== 'undefined' && IS_READ_ONLY) return; } catch (e) {}
+        var TH = 80000, CHUNK = 3000000, MARK = 'drivemedia:';
+        var idx = null, lightening = null;
+        function $(s) { return document.querySelector(s); }
+        function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+        function mbs(n) { return (n / 1048576).toFixed(1) + ' MB'; }
+        function toast(msg, long) { var d = document.createElement('div'); d.className = 'no-print app-toast'; d.textContent = msg; document.body.appendChild(d); setTimeout(function () { d.remove(); }, long ? 7500 : 2600); }
+        window.__mediaToast = toast;
+        var busy = $('#media-busy');
+        function showBusy(t, s) { if (!busy) return; $('#mb-title').textContent = t || ''; $('#mb-sub').textContent = s || ''; $('#mb-bar').style.width = '2%'; busy.classList.add('open'); }
+        function setBusy(p, s) { if (!busy) return; if (p != null) $('#mb-bar').style.width = Math.max(2, Math.min(100, p)) + '%'; if (s != null) $('#mb-sub').textContent = s; }
+        function hideBusy() { if (busy) busy.classList.remove('open'); }
+
+        async function loadIdx() { if (idx) return idx; try { idx = (await idbGet('media-index')) || {}; } catch (e) { idx = {}; } return idx; }
+        async function saveIdx() { try { await idbSet('media-index', idx); } catch (e) {} }
+        function cyrb53(str, seed) { var h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed; for (var i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return 4294967296 * (2097151 & h2) + (h1 >>> 0); }
+        async function sha(str) {
+            try { if (window.crypto && crypto.subtle) { var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)); return Array.from(new Uint8Array(buf)).slice(0, 16).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); } } catch (e) {}
+            return 'f' + cyrb53(str, 1).toString(16).padStart(14, '0') + cyrb53(str, 2).toString(16).padStart(14, '0');
+        }
+        function makeThumb(dataUrl) {
+            return new Promise(function (res) {
+                var im = new Image();
+                im.onload = function () {
+                    var s = Math.min(1, 240 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+                    c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+                    try { c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.6)); } catch (e) { res(null); }
+                };
+                im.onerror = function () { res(null); };
+                im.src = dataUrl;
+            });
+        }
+        function walk(node, fn) {
+            if (!node || typeof node !== 'object') return;
+            if (Array.isArray(node)) { node.forEach(function (n) { walk(n, fn); }); return; }
+            if (('image' in node) || ('videoSrc' in node)) fn(node);
+            Object.keys(node).forEach(function (k) { var v = node[k]; if (v && typeof v === 'object') walk(v, fn); });
+        }
+        async function cachePut(h, data) {
+            await loadIdx(); var e = idx[h]; if (e && e.c) return;
+            await idbSet('media:' + h, data);
+            idx[h] = { size: data.length, up: !!(e && e.up), c: true };
+        }
+        async function lightenItem(m, st) {
+            if (typeof m.image === 'string' && m.image.length > TH && m.image.indexOf('data:image') === 0) {
+                var th = await makeThumb(m.image);
+                if (th) { var h = await sha(m.image); await cachePut(h, m.image); m.image = th; m.imageRef = h; st.n++; }
+            }
+            if (typeof m.videoSrc === 'string' && m.videoSrc.indexOf('data:') === 0 && m.videoSrc.length > TH) {
+                var hv = await sha(m.videoSrc); await cachePut(hv, m.videoSrc); m.videoSrc = MARK + hv; st.n++;
+            }
+        }
+        function lightenBank() {
+            if (lightening) return lightening;
+            lightening = (async function () {
+                try {
+                    await loadIdx(); var st = { n: 0 };
+                    var recs = [].concat(bankState.exercises || [], bankState.sessions || []);
+                    for (var i = 0; i < recs.length; i++) {
+                        var items = []; walk(recs[i], function (m) { items.push(m); });
+                        for (var j = 0; j < items.length; j++) await lightenItem(items[j], st);
+                    }
+                    if (st.n) { await saveIdx(); try { await idbSet(BANK_STORAGE_KEY, bankState); } catch (e) {} }
+                    return st.n;
+                } finally { lightening = null; }
+            })();
+            return lightening;
+        }
+        window.__lightenBank = lightenBank;
+
+        async function scriptGet(params) {
+            var url = getDriveUrl(); if (!url) throw new Error('Drive sense connectar');
+            var qs = Object.keys(params || {}).map(function (k) { return k + '=' + encodeURIComponent(params[k]); }); qs.push('_=' + Date.now());
+            var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 120000);
+            try { var r = await fetch(url + (url.indexOf('?') > -1 ? '&' : '?') + qs.join('&'), { method: 'GET', redirect: 'follow', cache: 'no-store', signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+            finally { clearTimeout(to); }
+        }
+        async function scriptPost(obj) {
+            var url = getDriveUrl(), body = JSON.stringify(obj), hd = { 'Content-Type': 'text/plain;charset=utf-8' };
+            try { var r = await fetch(url, { method: 'POST', redirect: 'follow', headers: hd, body: body }); return await r.json(); }
+            catch (e) { if (e instanceof TypeError) { await fetch(url, { method: 'POST', mode: 'no-cors', headers: hd, body: body }); return { status: 'blind' }; } throw e; }
+        }
+        async function uploadPending(onP) {
+            await loadIdx();
+            var pend = Object.keys(idx).filter(function (h) { return idx[h].c && !idx[h].up; });
+            if (!pend.length) return 0;
+            var list = await scriptGet({ action: 'media_list' });
+            if (!list || !Array.isArray(list.ids)) throw new Error('SCRIPT_OLD');
+            var have = new Set(list.ids), todo = pend.filter(function (h) { if (have.has(h)) { idx[h].up = true; return false; } return true; });
+            var total = todo.reduce(function (a, h) { return a + idx[h].size; }, 0), done = 0;
+            for (var i = 0; i < todo.length; i++) {
+                var h = todo[i], data = await idbGet('media:' + h);
+                if (typeof data !== 'string') { delete idx[h]; continue; }
+                var parts = Math.ceil(data.length / CHUNK);
+                for (var p = 0; p < parts; p++) {
+                    var piece = data.substr(p * CHUNK, CHUNK), ok = false, last = null;
+                    for (var t = 0; t < 3 && !ok; t++) {
+                        try { var r = await scriptPost({ action: 'media_put', id: h, part: p, total: parts, size: data.length, data: piece }); if (r && r.status === 'error') throw new Error(r.message || 'error'); ok = true; }
+                        catch (e) { last = e; await sleep(1500); }
+                    }
+                    if (!ok) throw new Error('Ha fallat la pujada d\'un fitxer (' + ((last && last.message) || 'error') + ')');
+                    done += piece.length; if (onP) onP(done, total, i + 1, todo.length);
+                }
+                idx[h].up = true; await saveIdx();
+            }
+            var chk = await scriptGet({ action: 'media_list' }), have2 = new Set(chk.ids || []);
+            var missing = todo.filter(function (h) { return idx[h] && !have2.has(h); });
+            missing.forEach(function (h) { idx[h].up = false; }); await saveIdx();
+            if (missing.length) throw new Error('El Drive no ha confirmat ' + missing.length + ' fitxers');
+            return todo.length;
+        }
+        window.__mediaPrepareForPush = async function () {
+            await lightenBank(); await loadIdx();
+            var pend = Object.keys(idx).filter(function (h) { return idx[h].c && !idx[h].up; });
+            if (!pend.length) return;
+            var bytes = pend.reduce(function (a, h) { return a + idx[h].size; }, 0);
+            if (!window.__migOk && bytes > 5 * 1048576) {
+                if (!window.confirm('Es pujaran ' + pend.length + ' fitxers de fotos i vídeos (' + mbs(bytes) + ') al Drive. Només es fa una vegada i pot trigar uns minuts; cal deixar l\'app oberta.\n\nSi encara no ho has fet, abans fes la «Còpia .json» del banc.\n\nVols continuar?')) throw new Error('Pujada cancel·lada');
+                window.__migOk = true;
+            }
+            showBusy('Pujant fotos i vídeos al Drive…', 'Preparant…');
+            try { await uploadPending(function (d, t, i, n) { setBusy(d / t * 100, 'Fitxer ' + i + ' de ' + n + ' · ' + mbs(d) + ' / ' + mbs(t)); }); }
+            catch (e) { if (e && e.message === 'SCRIPT_OLD') throw new Error('L\'Apps Script encara no està actualitzat (veure «Connexió amb Drive» → copiar codi nou i desplegar-lo)'); throw e; }
+            finally { hideBusy(); }
+        };
+        window.__safeBankPost = async function (url, payload) {
+            var hd = { 'Content-Type': 'text/plain;charset=utf-8' }, res;
+            try { res = await fetch(url, { method: 'POST', redirect: 'follow', headers: hd, body: payload }); }
+            catch (e) { if (e instanceof TypeError) { await fetch(url, { method: 'POST', mode: 'no-cors', headers: hd, body: payload }); return { blind: true }; } throw e; }
+            var j = null; try { j = await res.json(); } catch (e) {}
+            if (j && (j.status === 'error' || j.error)) throw new Error('El Drive ha rebutjat el desat: ' + (j.message || j.error));
+            return { blind: false, json: j };
+        };
+        window.__verifyDrive = async function () {
+            var missing = 0;
+            for (var i = 0; i < 3; i++) {
+                try {
+                    var j = await scriptGet({}), re = new Set((j.exercises || []).map(function (e) { return e && e.id; })), rs = new Set((j.sessions || []).map(function (s) { return s && s.id; }));
+                    missing = 0; bankState.exercises.forEach(function (e) { if (!re.has(e.id)) missing++; }); bankState.sessions.forEach(function (s) { if (!rs.has(s.id)) missing++; });
+                    if (!missing) return { ok: true, missing: 0 };
+                } catch (e) { missing = -1; }
+                await sleep(2500);
+            }
+            return { ok: false, missing: missing < 0 ? 'desconeguts' : missing };
+        };
+
+        async function fetchChunk(h, p) {
+            var last;
+            for (var t = 0; t < 3; t++) { try { var r = await scriptGet({ action: 'media', id: h, part: p }); if (r && r.status === 'ok') return r; last = new Error((r && r.message) || 'resposta no vàlida'); } catch (e) { last = e; } await sleep(1200); }
+            throw last;
+        }
+        async function fetchMedia(h, onP) {
+            await loadIdx();
+            var cached = await idbGet('media:' + h); if (typeof cached === 'string' && cached.length) return cached;
+            var first = await fetchChunk(h, 0), parts = [first.data];
+            for (var p = 1; p < first.total; p++) { var r = await fetchChunk(h, p); parts.push(r.data); if (onP) onP(p + 1, first.total); }
+            var full = parts.join('');
+            if (first.size && full.length !== first.size) throw new Error('fitxer incomplet');
+            await idbSet('media:' + h, full); idx[h] = { size: full.length, up: true, c: true }; await saveIdx();
+            return full;
+        }
+        function needsHydration(rec) {
+            var need = false;
+            walk(rec, function (m) { if ((m.imageRef && (typeof m.image !== 'string' || m.image.length <= TH)) || (typeof m.videoSrc === 'string' && m.videoSrc.indexOf(MARK) === 0)) need = true; });
+            return need;
+        }
+        async function hydrateRecord(rec) {
+            var items = [], jobs = []; walk(rec, function (m) { items.push(m); });
+            items.forEach(function (m) {
+                if (m.imageRef && (typeof m.image !== 'string' || m.image.length <= TH)) jobs.push({ m: m, f: 'image', h: m.imageRef });
+                if (typeof m.videoSrc === 'string' && m.videoSrc.indexOf(MARK) === 0) jobs.push({ m: m, f: 'videoSrc', h: m.videoSrc.slice(MARK.length) });
+            });
+            for (var i = 0; i < jobs.length; i++) {
+                setBusy(i / jobs.length * 100, 'Fitxer ' + (i + 1) + ' de ' + jobs.length);
+                jobs[i].m[jobs[i].f] = await fetchMedia(jobs[i].h, function (p, t) { setBusy((i + p / t) / jobs.length * 100); });
+            }
+        }
+        function restore(rec, snap) { var o = JSON.parse(snap); Object.keys(rec).forEach(function (k) { delete rec[k]; }); Object.assign(rec, o); try { idbSet(BANK_STORAGE_KEY, bankState); } catch (e) {} }
+        function wrapHydrating(name, find) {
+            var orig = window[name]; if (typeof orig !== 'function') return;
+            window[name] = async function (id) {
+                var rec = find(id), self = this, args = arguments;
+                if (rec && needsHydration(rec)) {
+                    var snap = JSON.stringify(rec);
+                    showBusy('Descarregant fotos i vídeos…', '');
+                    try { await hydrateRecord(rec); }
+                    catch (e) { restore(rec, snap); hideBusy(); toast('No s\'ha pogut descarregar el contingut (' + ((e && e.message) || 'error') + '). Comprova la connexió i torna-ho a provar.', true); return; }
+                    hideBusy();
+                    try { return await orig.apply(self, args); } finally { restore(rec, snap); }
+                }
+                return orig.apply(self, args);
+            };
+        }
+        wrapHydrating('insertExerciseFromBank', function (id) { return (bankState.exercises || []).find(function (e) { return e.id === id; }); });
+        wrapHydrating('loadSessionFromBank', function (id) { return (bankState.sessions || []).find(function (s) { return s.id === id; }); });
+
+        var origSync = window.syncFromGoogleDrive;
+        if (typeof origSync === 'function') window.syncFromGoogleDrive = async function () {
+            try { await lightenBank(); } catch (e) {}
+            var r = await origSync.apply(this, arguments);
+            try { await lightenBank(); } catch (e) {}
+            try { var bm = document.getElementById('bank-modal'); if (bm && !bm.classList.contains('hidden') && typeof renderBankExercises === 'function') renderBankExercises(); } catch (e) {}
+            return r;
+        };
+        window.__mediaStats = async function () { await loadIdx(); var k = Object.keys(idx).filter(function (h) { return idx[h].c; }); return { count: k.length, bytes: k.reduce(function (a, h) { return a + idx[h].size; }, 0), pending: k.filter(function (h) { return !idx[h].up; }).length }; };
+        window.addEventListener('load', function () { setTimeout(function () { lightenBank().catch(function () {}); }, 4000); });
     })();
     </script>
 </body></html>
