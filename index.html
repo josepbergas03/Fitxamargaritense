@@ -559,11 +559,11 @@
             <div id="bm-col"></div><div class="bm-b"><button type="button" id="bm-rot">⟳ Girar</button><button type="button" id="bm-dup">⧉ Duplicar</button><button type="button" id="bm-del">🗑</button><button type="button" id="bm-ok">OK</button></div></div>
         <div id="bd-ai"><div class="bf-card"><b>✨ Genera un exercici amb IA</b>
             <textarea id="ai-tema" rows="3" placeholder="Tema de l'exercici (ex. rondo 4 contra 2 per treballar la pressió després de pèrdua)"></textarea>
-            <input id="ai-jug" type="number" min="2" max="20" inputmode="numeric" placeholder="Nombre de jugadors (opcional)">
+            <input id="ai-jug" type="number" min="2" max="20" inputmode="numeric" placeholder="Nombre de jugadors (opcional)"><label style="color:#e2e8f0;font-size:13px">Passos de l'animació <select id="ai-steps" style="border-radius:8px;padding:4px"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option></select></label>
             <label style="color:#e2e8f0;font-size:13px"><input id="ai-web" type="checkbox" checked> Consulta el web per inspirar-se</label>
-            <div class="msg" id="ai-msg">Es farà servir el que escriguis aquí. No s'envia cap nom de jugador. Substituirà el que hi ha ara a la pissarra.</div>
+            <div class="msg" id="ai-msg">Genera: crea un exercici nou. Retoca l'actual: escriu al quadre el canvi que vols (ex. «afegeix un pas final amb xut») i modifica el de la pissarra. No s'envia cap nom de jugador.</div>
             <div class="src" id="ai-src"></div>
-            <div class="bm-b"><button type="button" id="ai-cancel">Tanca</button><button type="button" id="ai-go" class="pri">Genera</button></div></div></div>
+            <div class="bm-b"><button type="button" id="ai-cancel">Tanca</button><button type="button" id="ai-mod" style="background:#7c3aed;color:#fff">Retoca l'actual</button><button type="button" id="ai-go" class="pri">Genera</button></div></div></div>
         <div id="bd-form"><div class="bf-card"><b>Afegir exercici al banc</b>
             <select id="bf-block"><option value="activacio">Activació</option><option value="tasques" selected>Tasques</option><option value="calma">Tornada a la calma</option></select><select id="bf-cat"></select>
             <input id="bf-title" placeholder="Títol de l'exercici"><textarea id="bf-desc" rows="3" placeholder="Descripció"></textarea><textarea id="bf-obj" rows="2" placeholder="Objectius"></textarea>
@@ -5297,26 +5297,33 @@ function doPost(e) {
             return steps;
         }
         function aiClose() { $('#bd-ai').classList.remove('open'); }
-        $('#bd-ai-btn').onclick = function () { if (viewonly) return; $('#ai-src').innerHTML = ''; $('#ai-msg').textContent = 'Es farà servir el que escriguis aquí. No s\'envia cap nom de jugador. Substituirà el que hi ha ara a la pissarra.'; $('#bd-ai').classList.add('open'); };
+        $('#bd-ai-btn').onclick = function () { if (viewonly) return; $('#ai-src').innerHTML = ''; $('#ai-msg').textContent = 'Genera: crea un exercici nou. Retoca l\'actual: escriu el canvi que vols (ex. «afegeix un pas final amb xut»). No s\'envia cap nom de jugador.'; $('#bd-ai').classList.add('open'); };
         $('#ai-cancel').onclick = aiClose;
-        $('#ai-go').onclick = async function () {
-            var tema = $('#ai-tema').value.trim(), btn = $('#ai-go'), msg = $('#ai-msg'), src = $('#ai-src'); if (!tema) { msg.textContent = 'Escriu primer el tema de l\'exercici.'; return; }
+        function aiCurrent() {
+            var items = [], any = false; var st = B.steps.map(function (s) { var it = s.items.filter(function (i) { return i.t !== 'txt'; }).map(function (i) { any = true; var o = { ref: 'r' + i.id, t: i.t === 'p' ? 'p' + (i.c || 0) : i.t, x: Math.round(i.x), y: Math.round(i.y) }; if (i.r) o.r = Math.round(i.r); if (i.t === 'zone') o.s = i.s; else if (i.t !== 'p' && i.c) o.c = i.c; if (i.n) o.n = i.n; return o; });
+                var ln = s.lines.filter(function (l) { return l.p && l.p.length > 1; }).map(function (l) { var o = { k: l.k, p: l.p.filter(function (q, j, a) { return a.length <= 12 || j % Math.ceil(a.length / 12) === 0 || j === a.length - 1; }).map(function (q) { return [Math.round(q[0]), Math.round(q[1])]; }) }; if (l.id != null) o.from = 'r' + l.id; return o; }); return { items: it, lines: ln }; });
+            if (!any) return null; return { title: $('#bf-title').value, desc: $('#bf-desc').value, obj: $('#bf-obj').value, normas: $('#bf-norm').value, aspectos: $('#bf-asp').value, tiempo: $('#bf-time').value, material: $('#bf-mat').value, steps: st };
+        }
+        $('#ai-mod').onclick = function () { aiRun(true); }; $('#ai-go').onclick = function () { aiRun(false); };
+        async function aiRun(modify) {
+            var tema = $('#ai-tema').value.trim(), btn = modify ? $('#ai-mod') : $('#ai-go'), msg = $('#ai-msg'), src = $('#ai-src'), cur0 = modify ? aiCurrent() : null;
+            if (modify && !cur0) { msg.textContent = 'La pissarra és buida: primer genera o dibuixa un exercici.'; return; } if (!tema) { msg.textContent = modify ? 'Escriu el canvi que vols fer a l\'exercici.' : 'Escriu primer el tema de l\'exercici.'; return; }
             var url = typeof getDriveUrl === 'function' ? getDriveUrl() : ''; if (!url) { msg.textContent = 'Cal tenir el Drive connectat (l\'Apps Script fa de pont amb la IA).'; return; }
-            btn.disabled = true; btn.textContent = 'Generant…'; msg.textContent = 'La IA està dissenyant l\'exercici. Pot trigar fins a 30 segons.'; src.innerHTML = '';
+            $('#ai-go').disabled = $('#ai-mod').disabled = true; btn.dataset.t = btn.textContent; btn.textContent = 'Treballant…'; msg.textContent = 'La IA està dissenyant l\'exercici. Pot trigar fins a 30 segons.'; src.innerHTML = '';
             var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 120000);
             try {
-                var r = await fetch(url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ctl.signal, body: JSON.stringify({ action: 'ia_exercici', tema: tema, jugadors: +$('#ai-jug').value || 0, web: $('#ai-web').checked }) });
+                var r = await fetch(url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ctl.signal, body: JSON.stringify({ action: 'ia_exercici', tema: tema, jugadors: +$('#ai-jug').value || 0, web: $('#ai-web').checked, passos: +$('#ai-steps').value || 5, actual: cur0 || undefined }) });
                 var d = await r.json();
                 if (d.status !== 'ok') { var m = { falta_clau: 'Falta la clau de Gemini a l\'Apps Script (propietat GEMINI_API_KEY).', sense_json: 'La IA no ha tornat un exercici utilitzable. Torna-ho a provar.', json_trencat: 'La resposta de la IA era incompleta. Torna-ho a provar.', banc_invalid: 'L\'Apps Script no té encara la versió amb IA. Cal actualitzar-lo.' }; msg.textContent = m[d.message] || ('Error: ' + (d.message || 'desconegut') + (d.detail ? ' · ' + String(d.detail).slice(0, 160) : '')); return; }
                 var st = aiClean(d.exercici || {}); if (!st.length) { msg.textContent = 'La IA no ha dibuixat cap pas vàlid. Torna-ho a provar amb un tema més concret.'; return; }
                 snap(); B = { view: 'h', steps: st }; uid = 1; fixUid(); cur = 0; sel = null; ms = []; $('#bd-view').value = 'h'; steps(); render();
                 var e = d.exercici || {}; [['bf-title', 'title'], ['bf-desc', 'desc'], ['bf-obj', 'obj'], ['bf-norm', 'normas'], ['bf-asp', 'aspectos'], ['bf-time', 'tiempo'], ['bf-mat', 'material']].forEach(function (p) { var el = $('#' + p[0]); if (el) el.value = e[p[1]] ? String(e[p[1]]).slice(0, 1500) : ''; });
-                msg.textContent = '✅ Exercici generat: «' + String(e.title || '').slice(0, 80) + '». És una proposta: revisa-la i ajusta-la. El text ja és preparat a «Al banc».';
+                msg.textContent = (modify ? '✅ Exercici retocat: «' : '✅ Exercici generat: «') + String(e.title || '').slice(0, 80) + '». És una proposta: revisa-la i ajusta-la. El text ja és preparat a «Al banc».';
                 src.innerHTML = (d.fonts || []).map(function (f) { return /^https?:\/\//.test(f.uri) ? '<a href="' + f.uri.replace(/"/g, '') + '" target="_blank" rel="noopener">🔗 ' + String(f.title || f.uri).replace(/[<>&]/g, '') + '</a>' : ''; }).join('');
-                $('#ai-go').textContent = 'Genera un altre'; if (!(d.fonts || []).length) src.innerHTML = '';
+                if (!(d.fonts || []).length) src.innerHTML = '';
             } catch (err) { msg.textContent = err && err.name === 'AbortError' ? 'Ha trigat massa. Torna-ho a provar.' : 'No s\'ha pogut connectar amb l\'Apps Script. Comprova la connexió i que hi hagi la versió nova desplegada.'; }
-            finally { clearTimeout(to); btn.disabled = false; if (btn.textContent === 'Generant…') btn.textContent = 'Genera'; }
-        };
+            finally { clearTimeout(to); $('#ai-go').disabled = $('#ai-mod').disabled = false; btn.textContent = btn.dataset.t || btn.textContent; }
+        }
         window.openBoard = async function (ti, si) {
             if (typeof appMenuClose === 'function') appMenuClose(); var s = $('#bank-target-slot'); $('#bd-target').innerHTML = s ? s.innerHTML : '<option value="0:0">Activació</option>';
             B = fresh(); cur = 0; sel = null; undo = []; redo = []; ms = []; viewonly = false; root.classList.remove('viewonly'); tool = 'move'; grp = 0; uid = 1; $('#bd-view').value = 'h'; bindMenu();
