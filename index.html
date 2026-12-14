@@ -302,7 +302,7 @@
         #bd-menu.open { display: flex; } #board input, #board textarea { background: #fff; color: #0f172a; border: 0; border-radius: 8px; padding: 8px; font-size: 16px; width: 100%; font-family: inherit; }
         #bd-menu label { font-size: 12px; display: flex; align-items: center; gap: 8px; } #bd-menu label input { padding: 0; } #bm-col { display: flex; gap: 6px; flex-wrap: wrap; }
         #bm-col i { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; } .bm-b { display: flex; gap: 6px; } .bm-b button { flex: 1; }
-        #bd-form { position: fixed; inset: 0; z-index: 92; background: rgba(2,6,23,.8); display: none; overflow: auto; padding: 14px; } #bd-form.open { display: block; }
+        #bd-form, #bd-ai { position: fixed; inset: 0; z-index: 92; background: rgba(2,6,23,.8); display: none; overflow: auto; padding: 14px; } #bd-form.open, #bd-ai.open { display: block; } #bd-ai .bf-card textarea, #bd-ai .bf-card input[type=number] { width: 100%; border-radius: 10px; border: 0; padding: 9px; font-size: 15px; } #bd-ai .src a { color: #93c5fd; font-size: 12px; display: block; word-break: break-all; } #bd-ai .msg { color: #e2e8f0; font-size: 13px; }
         #board.viewonly .bd-tabs, #board.viewonly .bd-tools, #board.viewonly .bd-save, #board.viewonly #bd-undo, #board.viewonly #bd-redo, #board.viewonly #bd-view, #board.viewonly .st-edit { display: none; }
         .bf-card { background: #1e293b; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px; max-width: 520px; margin: 0 auto; }
         /* ===== PISSARRA ===== */
@@ -452,7 +452,7 @@
         <button type="button" class="mi needs-sheet" onclick="saveCurrentSessionToBank(false, true)" title="Desa aquesta sessió i classifica automàticament els exercicis al teu Google Drive"><i class="fa-solid fa-cloud-arrow-up text-sky-600"></i> Desar al Drive</button>
         <button type="button" class="mi" onclick="syncFromGoogleDrive(true)" title="Actualitza el banc llegint les últimes dades del Google Drive"><i class="fa-solid fa-arrows-rotate text-slate-600"></i> Actualitzar Banc</button>
         <button type="button" class="mi" onclick="openDriveSetupModal()" title="Configura o comprova la connexió automàtica amb Google Drive"><i class="fa-brands fa-google-drive text-amber-500"></i> Connexió amb Drive</button>
-        <button type="button" class="mi" onclick="openMatches('list')"><i class="fa-solid fa-futbol text-red-600"></i> Partits i estadístiques</button>
+        <button type="button" class="mi" onclick="openMatches('list')"><i class="fa-solid fa-trophy text-red-600"></i> Competició</button>
         <button type="button" class="mi" onclick="openCalendar()"><i class="fa-solid fa-calendar-days text-sky-600"></i> Calendari</button>
         <button type="button" class="mi" onclick="openBoard()"><i class="fa-solid fa-chess-board text-green-600"></i> Pissarra</button>
         <button type="button" class="mi" onclick="openDriveDiag()"><i class="fa-solid fa-stethoscope text-teal-600"></i> Diagnòstic del Drive</button>
@@ -480,6 +480,7 @@
             <p>Fitxa de sessions d'entrenament</p>
         </div>
         <div class="home-grid">
+            <div class="home-card" id="home-avui" data-home="avui" role="button" tabindex="0" style="grid-column:1/-1;min-height:0;cursor:pointer"></div>
             <button type="button" class="home-card cal" data-home="calendar" aria-label="Calendari">
                 <span class="cal-preview" id="home-cal-preview" aria-hidden="true"></span>
                 <span class="cal-veil" aria-hidden="true"></span>
@@ -505,13 +506,9 @@
                 <span class="hc-ico" style="background:#16a34a"><i class="fa-solid fa-chess-board"></i></span>
                 <b>Pissarra</b><span class="hc-sub">Dissenya exercicis i anima'ls</span>
             </button>
-            <button type="button" class="home-card" data-home="matches">
-                <span class="hc-ico" style="background:#c8102e"><i class="fa-solid fa-futbol"></i></span>
-                <b>Partits</b><span class="hc-sub">Crònica, quarts i golejadors</span>
-            </button>
-            <button type="button" class="home-card" data-home="stats">
-                <span class="hc-ico" style="background:#ea580c"><i class="fa-solid fa-ranking-star"></i></span>
-                <b>Lliga i estadístiques</b><span class="hc-sub">Classificació, golejadors, minuts</span>
+            <button type="button" class="home-card" data-home="matches" style="grid-column:1/-1;min-height:84px">
+                <span class="hc-ico" style="background:#c8102e"><i class="fa-solid fa-trophy"></i></span>
+                <b>Competició</b><span class="hc-sub" id="home-comp-sub">Partits, classificació, jornades i estadístiques</span>
             </button>
         </div>
         <div class="home-drive">
@@ -552,7 +549,7 @@
     <!-- PISSARRA v2 -->
     <div id="board" class="no-print" role="dialog" aria-label="Pissarra">
         <div class="bd-top"><b>Pissarra</b><select id="bd-view"><option value="h">Camp horitzontal</option><option value="v">Camp vertical</option><option value="half">Mig camp</option></select>
-            <button type="button" id="bd-undo" title="Desfer">↶</button><button type="button" id="bd-redo" title="Refer">↷</button><button type="button" id="bd-close" title="Tancar">✕</button></div>
+            <button type="button" id="bd-undo" title="Desfer">↶</button><button type="button" id="bd-redo" title="Refer">↷</button><button type="button" id="bd-ai-btn" title="Genera un exercici amb IA" style="font-weight:800">✨ IA</button><button type="button" id="bd-close" title="Tancar">✕</button></div>
         <div class="bd-wrap"><canvas id="bd-cv"></canvas></div>
         <div class="bd-steps" id="bd-steps"></div>
         <div class="bd-tabs" id="bd-tabs"></div>
@@ -560,6 +557,13 @@
         <div class="bd-save"><select id="bd-target"></select><button type="button" id="bd-save" class="pri">A la sessió</button><button type="button" id="bd-bank" class="pri" style="background:#7c3aed">Al banc</button></div>
         <div id="bd-menu"><input id="bm-name" placeholder="Nom"><input id="bm-num" placeholder="Núm." inputmode="numeric"><label>Mida <input id="bm-size" type="range" min="0.5" max="3" step="0.1"></label>
             <div id="bm-col"></div><div class="bm-b"><button type="button" id="bm-rot">⟳ Girar</button><button type="button" id="bm-dup">⧉ Duplicar</button><button type="button" id="bm-del">🗑</button><button type="button" id="bm-ok">OK</button></div></div>
+        <div id="bd-ai"><div class="bf-card"><b>✨ Genera un exercici amb IA</b>
+            <textarea id="ai-tema" rows="3" placeholder="Tema de l'exercici (ex. rondo 4 contra 2 per treballar la pressió després de pèrdua)"></textarea>
+            <input id="ai-jug" type="number" min="2" max="20" inputmode="numeric" placeholder="Nombre de jugadors (opcional)">
+            <label style="color:#e2e8f0;font-size:13px"><input id="ai-web" type="checkbox" checked> Consulta el web per inspirar-se</label>
+            <div class="msg" id="ai-msg">Es farà servir el que escriguis aquí. No s'envia cap nom de jugador. Substituirà el que hi ha ara a la pissarra.</div>
+            <div class="src" id="ai-src"></div>
+            <div class="bm-b"><button type="button" id="ai-cancel">Tanca</button><button type="button" id="ai-go" class="pri">Genera</button></div></div></div>
         <div id="bd-form"><div class="bf-card"><b>Afegir exercici al banc</b>
             <select id="bf-block"><option value="activacio">Activació</option><option value="tasques" selected>Tasques</option><option value="calma">Tornada a la calma</option></select><select id="bf-cat"></select>
             <input id="bf-title" placeholder="Títol de l'exercici"><textarea id="bf-desc" rows="3" placeholder="Descripció"></textarea><textarea id="bf-obj" rows="2" placeholder="Objectius"></textarea>
@@ -1201,21 +1205,21 @@
 
         const DEFAULT_PLAYERS = [
             { name: "1. YAN", present: true, team: "red", taskTeams: {} },
-            { name: "9. CHA", present: true, team: "yellow", taskTeams: {} },
-            { name: "2. YAS", present: true, team: "red", taskTeams: {} },
+            { name: "11. CHA", present: true, team: "yellow", taskTeams: {} },
+            { name: "13. YAS", present: true, team: "red", taskTeams: {} },
             { name: "10. ISA", present: true, team: "yellow", taskTeams: {} },
-            { name: "3. JAM", present: true, team: "red", taskTeams: {} },
-            { name: "11. MIR", present: true, team: "none", taskTeams: {} },
-            { name: "4. HÉC", present: true, team: "red", taskTeams: {} },
-            { name: "12. TOM", present: true, team: "none", taskTeams: {} },
+            { name: "18. JAM", present: true, team: "red", taskTeams: {} },
+            { name: "7. MIR", present: true, team: "none", taskTeams: {} },
+            { name: "16. HÉC", present: true, team: "red", taskTeams: {} },
+            { name: "19. TOM", present: true, team: "none", taskTeams: {} },
             { name: "5. NAN", present: true, team: "red", taskTeams: {} },
-            { name: "13. BEN", present: true, team: "none", taskTeams: {} },
-            { name: "6. MAF", present: true, team: "yellow", taskTeams: {} },
-            { name: "14. MAH", present: true, team: "none", taskTeams: {} },
-            { name: "7. TAU", present: true, team: "yellow", taskTeams: {} },
-            { name: "15. IAN", present: true, team: "none", taskTeams: {} },
-            { name: "8. GUI", present: true, team: "yellow", taskTeams: {} },
-            { name: "16. ", present: false, team: "none", taskTeams: {} }
+            { name: "9. BEN", present: true, team: "none", taskTeams: {} },
+            { name: "4. MAF", present: true, team: "yellow", taskTeams: {} },
+            { name: "2. MAH", present: true, team: "none", taskTeams: {} },
+            { name: "14. TAU", present: true, team: "yellow", taskTeams: {} },
+            { name: "3. IAN", present: true, team: "none", taskTeams: {} },
+            { name: "6. GUI", present: true, team: "yellow", taskTeams: {} },
+            { name: "8. ", present: false, team: "none", taskTeams: {} }
         ];
 
         const TEAM_STYLES = {
@@ -1970,6 +1974,30 @@ function doPost(e) {
             return letters ? prefix + letters : s;
         }
 
+        /* Dorsals oficials (una sola vegada per dispositiu) i a l'historic de partits */
+        const OFFICIAL_NUM = {"YAN": 1, "MAH": 2, "IAN": 3, "MAF": 4, "NAN": 5, "GUI": 6, "MIR": 7, "BEN": 9, "ISA": 10, "CHA": 11, "YAS": 13, "TAU": 14, "HÉC": 16, "HEC": 16, "JAM": 18, "TOM": 19};
+        function renumName(s) {
+            const m = /^(\s*)(\d+)\s*\.\s*(.*?)\s*$/.exec(String(s == null ? '' : s)); if (!m) return s;
+            const nm = m[3].toUpperCase(); if (OFFICIAL_NUM[nm] != null) return OFFICIAL_NUM[nm] + '. ' + m[3];
+            return s;
+        }
+        function migrateOfficialNumbers() {
+            try {
+                let ls = null; try { ls = localStorage.getItem('mar_nums_v1'); } catch (e) {}
+                if (!ls && Array.isArray(playersState)) { playersState.forEach(p => { if (p && typeof p.name === 'string') p.name = renumName(p.name); }); try { localStorage.setItem('mar_nums_v1', '1'); } catch (e) {} }
+                if (bankState && typeof bankState === 'object' && !bankState.numbersV1) {
+                    (bankState.sessions || []).forEach(s => (s.players || []).forEach(p => { if (p && typeof p.name === 'string') p.name = renumName(p.name); }));
+                    (bankState.events || []).forEach(e => { const m = e && e.match; if (!m) return;
+                        (m.lineups || []).forEach(l => { if (Array.isArray(l)) for (let i = 0; i < l.length; i++) l[i] = renumName(l[i]); });
+                        (m.qs || []).forEach(q => { if (q && q.slots) q.slots.forEach(s => { if (s && s.n) s.n = renumName(s.n); }); });
+                        (m.goals || []).forEach(g => { if (g && g.who && g.who !== '__rival__') g.who = renumName(g.who); });
+                        (m.subs || []).forEach(x => { if (x) { x.out = renumName(x.out); x.inn = renumName(x.inn); } });
+                        if (Array.isArray(m.out)) m.out = m.out.map(renumName); });
+                    bankState.numbersV1 = true;
+                }
+            } catch (e) {}
+        }
+
         function normalizePlayerNames() {
             try {
                 const fix = arr => { if (Array.isArray(arr)) arr.forEach(p => { if (p && typeof p.name === 'string') p.name = abbreviatePlayerName(p.name); }); };
@@ -1995,6 +2023,7 @@ function doPost(e) {
         function normalizeAllData() {
             if (bankState && typeof bankState === 'object') { if (!Array.isArray(bankState.events)) bankState.events = []; if (!Array.isArray(bankState.deletedEventIds)) bankState.deletedEventIds = []; if (!bankState.leagueResults || typeof bankState.leagueResults !== 'object') bankState.leagueResults = {}; }
             normalizePlayerNames();
+            migrateOfficialNumbers();
             if (!bankState || typeof bankState !== 'object') {
                 bankState = { categories: JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)), exercises: [], sessions: [], deletedExerciseIds: [], deletedSessionIds: [] };
             }
@@ -4735,6 +4764,7 @@ function doPost(e) {
         }
         function refreshHome() {
             try { buildCalPreview(); } catch (e) {}
+            try { var av = document.getElementById('home-avui'); if (av && window.__avui) av.innerHTML = window.__avui(); } catch (e) {}
             try {
                 var f = typeof getHeaderFieldsData === 'function' ? getHeaderFieldsData() : {};
                 var bits = [f.equipo, f.sesion_num ? 'Sessió ' + f.sesion_num : '', f.fecha].filter(function (x) { return x && String(x).trim(); });
@@ -4759,7 +4789,10 @@ function doPost(e) {
             buildCalPreview();
             home.addEventListener('click', function (e) {
                 var b = e.target.closest('[data-home]'); if (!b) return;
+                var am = e.target.closest('[data-avm]');
+                if (am && window.openMatch) { var id = am.getAttribute('data-avm'); window.openMatch(id.indexOf('lg:') === 0 ? window.__lgMaterialize(id).id : id); return; }
                 var k = b.getAttribute('data-home');
+                if (k === 'avui') { openCalendar(); return; }
                 if (k === 'continue') hideHome(true);
                 else if (k === 'new') { homeNew.classList.add('open'); back.classList.add('open'); }
                 else if (k === 'bank') openBankModal('exercises');
@@ -5104,10 +5137,10 @@ function doPost(e) {
         var $ = function (s) { return document.querySelector(s); }, root = $('#board'); if (!root) return;
         var cv = $('#bd-cv'), cx = cv.getContext('2d'), SZ = { h: [800, 520], v: [520, 800], half: [520, 420] };
         var COL = ['#dc2626', '#2563eb', '#facc15', '#f8fafc', '#111827', '#16a34a', '#f97316', '#a855f7'];
-        var B, cur = 0, sel = null, tool = 'move', grp = 0, undo = [], play = null, drag = null, uid = 1, lc = '#ffffff', lp = null, redo = [], ms = [], clip = [], curve = false, spd = 1, viewonly = false, endCb = null;
+        var B, cur = 0, sel = null, tool = 'move', grp = 0, undo = [], play = null, drag = null, uid = 1, lc = '#ffffff', lp = null, redo = [], ms = [], clip = [], curve = false, spd = 1, viewonly = false, endCb = null, autofix = true;
         var GROUPS = [['Jugadors', [['p0', '🔴 Vermell'], ['p1', '🔵 Blau'], ['p2', '🟡 Groc'], ['p3', '⚪ Blanc'], ['p4', '⚫ Negre'], ['gk', '🧤 Porter']]],
             ['Plantilla', []], ['Material', [['ball', '⚽ Pilota'], ['cone', '🔺 Con alt'], ['ring', '🍩 Con anell'], ['disc', '🥏 Plat'], ['pole', '📍 Pica'], ['hurdle', '⛩ Tanca'], ['dummy', '🧍 Maniquí'], ['goal', '🥅 Porteria F7'], ['minigoal', '🥅 Porteria petita'], ['hoop', '⭕ Aro'], ['ladder', '🪜 Escala'], ['zone', '▭ Zona'], ['txt', '🅣 Text']]],
-            ['Fletxes', [['pass', '➜ Pas'], ['run', '⇢ Carrera'], ['drib', '〰 Conducció'], ['shot', '➤ Xut'], ['lc', '🎨 Color'], ['curve', '⤴ Corba: NO']]], ['Editar', [['move', '✋ Moure'], ['edit', '✎ Opcions'], ['multi', '☑ Selecció'], ['copy', '⧉ Copiar'], ['paste', '📋 Enganxar'], ['del', '🗑 Esborrar']]]];
+            ['Fletxes', [['pass', '➜ Pas'], ['run', '⇢ Carrera'], ['drib', '〰 Conducció'], ['shot', '➤ Xut'], ['lc', '🎨 Color'], ['curve', '⤴ Corba: NO'], ['fix', '✨ Corregeix: SÍ']]], ['Editar', [['move', '✋ Moure'], ['edit', '✎ Opcions'], ['multi', '☑ Selecció'], ['copy', '⧉ Copiar'], ['paste', '📋 Enganxar'], ['del', '🗑 Esborrar']]]];
         function fresh() { return { view: 'h', steps: [{ items: [], lines: [] }] }; }
         function snap() { undo.push(JSON.stringify(B)); redo = []; if (undo.length > 60) undo.shift(); }
         function S() { return B.steps[cur]; } function dim() { return SZ[B.view]; }
@@ -5190,14 +5223,21 @@ function doPost(e) {
             snap(); drag = { it: it, dx: it.x - p[0], dy: it.y - p[1], x0: e.clientX, y0: e.clientY, g: ms.indexOf(it.id) > -1 ? S().items.filter(function (z) { return ms.indexOf(z.id) > -1 && z !== it; }).map(function (z) { return { z: z, dx: z.x - it.x, dy: z.y - it.y }; }) : [] }; clearTimeout(lp); lp = setTimeout(function () { if (drag && drag.it) { drag = null; menu(it); } }, 520); render();
         });
         cv.addEventListener('pointermove', function (e) { if (!drag) return; if (drag.it && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) clearTimeout(lp); var p = pt(e); if (drag.line) { if (curve) { var lq = drag.line.p[drag.line.p.length - 1]; if (Math.hypot(lq[0] - p[0], lq[1] - p[1]) > 5) drag.line.p.push(p); } else drag.line.p[1] = p; } else { drag.it.x = p[0] + drag.dx; drag.it.y = p[1] + drag.dy; drag.g.forEach(function (g) { g.z.x = drag.it.x + g.dx; g.z.y = drag.it.y + g.dy; }); } render(); });
-        function up() { clearTimeout(lp); if (drag && drag.line && drag.line.p.length < 2) S().lines.pop(); drag = null; } cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+        function rdp(P, eps) { if (P.length < 3) return P; var a = P[0], b = P[P.length - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, md = 0, ix = 0; for (var i = 1; i < P.length - 1; i++) { var d = Math.abs((b[0] - a[0]) * (a[1] - P[i][1]) - (a[0] - P[i][0]) * (b[1] - a[1])) / L; if (d > md) { md = d; ix = i; } } if (md <= eps) return [a, b]; return rdp(P.slice(0, ix + 1), eps).slice(0, -1).concat(rdp(P.slice(ix), eps)); }
+        function tidy(P) {
+            if (!autofix || P.length < 3) return P; var a = P[0], b = P[P.length - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 20) return P; var md = 0;
+            P.forEach(function (q) { var d = Math.abs((b[0] - a[0]) * (a[1] - q[1]) - (a[0] - q[0]) * (b[1] - a[1])) / L; if (d > md) md = d; }); if (md < Math.max(8, L * 0.07)) return [a, b];
+            var s = rdp(P, 3); for (var it = 0; it < 3; it++) { var n = [s[0]]; for (var i = 0; i < s.length - 1; i++) { var A = s[i], B = s[i + 1]; n.push([.75 * A[0] + .25 * B[0], .75 * A[1] + .25 * B[1]], [.25 * A[0] + .75 * B[0], .25 * A[1] + .75 * B[1]]); } n.push(s[s.length - 1]); s = n; } return s;
+        }
+        function up() { clearTimeout(lp); if (drag && drag.line) { if (drag.line.p.length < 2) S().lines.pop(); else if (curve) { drag.line.p = tidy(drag.line.p); render(); } } drag = null; } cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
         cv.addEventListener('dblclick', function (e) { var it = hit(pt(e)); if (it) menu(it); });
         function roster() { if (GROUPS[grp][0] !== 'Plantilla') return GROUPS[grp][1]; var l = []; (typeof playersState !== 'undefined' ? playersState : []).forEach(function (p, i) { if (p && p.name && /[A-Za-zÀ-ÿ]/.test(p.name)) l.push(['pl' + i, p.name]); }); return l.length ? l : [['none', 'Sense jugadors a la plantilla']]; }
         function tools() {
             var tb = $('#bd-tabs'), box = $('#bd-tools'); tb.innerHTML = ''; box.innerHTML = '';
             GROUPS.forEach(function (g, i) { var b = document.createElement('button'); b.type = 'button'; b.textContent = g[0]; if (i === grp) b.className = 'on'; b.onclick = function () { grp = i; tools(); }; tb.appendChild(b); });
-            roster().forEach(function (t) { var b = document.createElement('button'); b.type = 'button'; b.textContent = t[0] === 'curve' ? '⤴ Corba: ' + (curve ? 'SÍ' : 'NO') : t[1]; if (tool === t[0]) b.className = 'on';
+            roster().forEach(function (t) { var b = document.createElement('button'); b.type = 'button'; b.textContent = t[0] === 'curve' ? '⤴ Corba: ' + (curve ? 'SÍ' : 'NO') : t[0] === 'fix' ? '✨ Corregeix: ' + (autofix ? 'SÍ' : 'NO') : t[1]; if (tool === t[0]) b.className = 'on';
                 b.onclick = function () { var k = t[0];
+                    if (k === 'fix') { autofix = !autofix; b.textContent = '✨ Corregeix: ' + (autofix ? 'SÍ' : 'NO'); return; }
                     if (k === 'curve') { curve = !curve; b.textContent = '⤴ Corba: ' + (curve ? 'SÍ' : 'NO'); return; }
                     if (k === 'copy') { var src = ms.length ? S().items.filter(function (z) { return ms.indexOf(z.id) > -1; }) : (selItem() ? [selItem()] : []); clip = JSON.parse(JSON.stringify(src)); if (window.__mediaToast) window.__mediaToast(clip.length + ' elements copiats'); return; }
                     if (k === 'paste') { if (!clip.length) return; snap(); ms = []; clip.forEach(function (z) { var n = JSON.parse(JSON.stringify(z)); n.id = uid++; n.x += 26; n.y += 26; S().items.push(n); ms.push(n.id); }); sel = null; render(); return; }
@@ -5236,6 +5276,46 @@ function doPost(e) {
             var ex = { id: 'ex_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), block: $('#bf-block').value, category: $('#bf-cat').value || 'General', title: title, desc: desc, obj: $('#bf-obj').value.trim(), normas: $('#bf-norm').value.trim(), aspectos: $('#bf-asp').value.trim(), tiempo: $('#bf-time').value.trim(), material: $('#bf-mat').value.trim(), versionLabel: '', parentId: null, media: [{ image: shot(), videoType: '', videoSrc: '', board: JSON.stringify(B) }], createdAt: new Date().toISOString() };
             bankState.exercises.unshift(ex); try { await saveBankToDB(true); } catch (e) { try { await idbSet(BANK_STORAGE_KEY, bankState); } catch (e2) {} }
             $('#bd-form').classList.remove('open'); root.classList.remove('open'); ['bf-title', 'bf-desc', 'bf-obj', 'bf-norm', 'bf-asp', 'bf-time', 'bf-mat'].forEach(function (i) { $('#' + i).value = ''; }); if (window.__mediaToast) window.__mediaToast('Exercici afegit al banc'); if (typeof renderBankExercises === 'function') try { renderBankExercises(); } catch (e) {}
+        };
+
+        /* ===== IA: generar exercici (Apps Script + Gemini) ===== */
+        function aiClean(ex) {
+            var ok = {}; GROUPS.forEach(function (g) { g[1].forEach(function (t) { ok[t[0]] = 1; }); }); ok.zone = 1; ok.p = 1; var d = SZ.h, W = d[0], H = d[1], steps = [], idm = {}, nid = 1;
+            function cx2(v) { v = +v; if (!isFinite(v)) v = W / 2; return Math.max(20, Math.min(W - 20, v)); } function cy2(v) { v = +v; if (!isFinite(v)) v = H / 2; return Math.max(20, Math.min(H - 20, v)); }
+            (Array.isArray(ex.steps) ? ex.steps : []).slice(0, 8).forEach(function (st) {
+                var items = [], lines = [], pos = {};
+                (Array.isArray(st.items) ? st.items : []).slice(0, 40).forEach(function (it, i) {
+                    if (!it || !ok[it.t] || /^(edit|move|multi|copy|paste)$/.test(it.t)) return; var ref = String(it.ref || ('i' + i)); if (!idm[ref]) idm[ref] = nid++;
+                    var pm = /^p([0-4])$/.exec(it.t), o = { id: idm[ref], t: pm ? 'p' : it.t, x: cx2(it.x), y: cy2(it.y), r: +it.r || 0, s: it.t === 'zone' ? Math.max(0.3, Math.min(4, +it.s || 1)) : 1 }; if (pm) o.c = +pm[1]; else if (it.c != null && +it.c >= 0 && +it.c < 8) o.c = Math.floor(+it.c); if (it.n != null && String(it.n).length < 5) o.n = String(it.n); items.push(o); pos[ref] = o;
+                });
+                (Array.isArray(st.lines) ? st.lines : []).slice(0, 40).forEach(function (l) {
+                    if (!l || !Array.isArray(l.p) || l.p.length < 2 || ['pass', 'run', 'drib', 'shot'].indexOf(l.k) < 0) return;
+                    var pts = l.p.slice(0, 40).map(function (q) { return [cx2(q[0]), cy2(q[1])]; }), o = { k: l.k, p: pts, c: '#ffffff' }, a = l.from && pos[String(l.from)]; if (a) { o.id = a.id; o.a0 = [a.x, a.y]; } lines.push(o);
+                });
+                if (items.length) steps.push({ items: items, lines: lines });
+            });
+            return steps;
+        }
+        function aiClose() { $('#bd-ai').classList.remove('open'); }
+        $('#bd-ai-btn').onclick = function () { if (viewonly) return; $('#ai-src').innerHTML = ''; $('#ai-msg').textContent = 'Es farà servir el que escriguis aquí. No s\'envia cap nom de jugador. Substituirà el que hi ha ara a la pissarra.'; $('#bd-ai').classList.add('open'); };
+        $('#ai-cancel').onclick = aiClose;
+        $('#ai-go').onclick = async function () {
+            var tema = $('#ai-tema').value.trim(), btn = $('#ai-go'), msg = $('#ai-msg'), src = $('#ai-src'); if (!tema) { msg.textContent = 'Escriu primer el tema de l\'exercici.'; return; }
+            var url = typeof getDriveUrl === 'function' ? getDriveUrl() : ''; if (!url) { msg.textContent = 'Cal tenir el Drive connectat (l\'Apps Script fa de pont amb la IA).'; return; }
+            btn.disabled = true; btn.textContent = 'Generant…'; msg.textContent = 'La IA està dissenyant l\'exercici. Pot trigar fins a 30 segons.'; src.innerHTML = '';
+            var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 120000);
+            try {
+                var r = await fetch(url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ctl.signal, body: JSON.stringify({ action: 'ia_exercici', tema: tema, jugadors: +$('#ai-jug').value || 0, web: $('#ai-web').checked }) });
+                var d = await r.json();
+                if (d.status !== 'ok') { var m = { falta_clau: 'Falta la clau de Gemini a l\'Apps Script (propietat GEMINI_API_KEY).', sense_json: 'La IA no ha tornat un exercici utilitzable. Torna-ho a provar.', json_trencat: 'La resposta de la IA era incompleta. Torna-ho a provar.', banc_invalid: 'L\'Apps Script no té encara la versió amb IA. Cal actualitzar-lo.' }; msg.textContent = m[d.message] || ('Error: ' + (d.message || 'desconegut') + (d.detail ? ' · ' + String(d.detail).slice(0, 160) : '')); return; }
+                var st = aiClean(d.exercici || {}); if (!st.length) { msg.textContent = 'La IA no ha dibuixat cap pas vàlid. Torna-ho a provar amb un tema més concret.'; return; }
+                snap(); B = { view: 'h', steps: st }; uid = 1; fixUid(); cur = 0; sel = null; ms = []; $('#bd-view').value = 'h'; steps(); render();
+                var e = d.exercici || {}; [['bf-title', 'title'], ['bf-desc', 'desc'], ['bf-obj', 'obj'], ['bf-norm', 'normas'], ['bf-asp', 'aspectos'], ['bf-time', 'tiempo'], ['bf-mat', 'material']].forEach(function (p) { var el = $('#' + p[0]); if (el) el.value = e[p[1]] ? String(e[p[1]]).slice(0, 1500) : ''; });
+                msg.textContent = '✅ Exercici generat: «' + String(e.title || '').slice(0, 80) + '». És una proposta: revisa-la i ajusta-la. El text ja és preparat a «Al banc».';
+                src.innerHTML = (d.fonts || []).map(function (f) { return /^https?:\/\//.test(f.uri) ? '<a href="' + f.uri.replace(/"/g, '') + '" target="_blank" rel="noopener">🔗 ' + String(f.title || f.uri).replace(/[<>&]/g, '') + '</a>' : ''; }).join('');
+                $('#ai-go').textContent = 'Genera un altre'; if (!(d.fonts || []).length) src.innerHTML = '';
+            } catch (err) { msg.textContent = err && err.name === 'AbortError' ? 'Ha trigat massa. Torna-ho a provar.' : 'No s\'ha pogut connectar amb l\'Apps Script. Comprova la connexió i que hi hagi la versió nova desplegada.'; }
+            finally { clearTimeout(to); btn.disabled = false; if (btn.textContent === 'Generant…') btn.textContent = 'Genera'; }
         };
         window.openBoard = async function (ti, si) {
             if (typeof appMenuClose === 'function') appMenuClose(); var s = $('#bank-target-slot'); $('#bd-target').innerHTML = s ? s.innerHTML : '<option value="0:0">Activació</option>';
@@ -5305,10 +5385,22 @@ function doPost(e) {
             (bankState.events = bankState.events || []).push(ex); persist(); return ex;
         };
         function persist() { clearTimeout(persist.t); persist.t = setTimeout(async function () { try { await saveBankToDB(true); } catch (e) { try { await idbSet(BANK_STORAGE_KEY, bankState); } catch (x) {} } }, 900); }
+        window.__lgNote = function (e, s) {
+            var g = e.leagueKey && fixByKey(e.leagueKey); if (!g) return ''; var r = res(g); if (!r) return ''; var o = g.home === OUR ? [r[0], r[1]] : [r[1], r[0]], ok = o[0] === s[0] && o[1] === s[1];
+            return '<div style="text-align:center;font-size:12px;margin-top:4px;color:' + (ok ? '#16a34a' : '#b45309') + '">Resultat oficial: ' + o[0] + ' – ' + o[1] + (ok ? ' · coincideix amb els gols anotats' : ' · gols anotats: ' + s[0] + ' – ' + s[1]) + '</div>';
+        };
+        window.__lgAna = function () {
+            var T = {}, f = LG.fixtures.slice().sort(function (a, b) { return a.j - b.j; }); LG.teams.forEach(function (t) { T[t.name] = { H: [0, 0, 0], A: [0, 0, 0], form: [] }; });
+            f.forEach(function (g) { var r = res(g); if (!r) return; var a = T[g.home], b = T[g.away]; a.H[0]++; a.H[1] += r[0]; a.H[2] += r[1]; b.A[0]++; b.A[1] += r[1]; b.A[2] += r[0]; a.form.push(r[0] > r[1] ? 'G' : r[0] < r[1] ? 'P' : 'E'); b.form.push(r[1] > r[0] ? 'G' : r[1] < r[0] ? 'P' : 'E'); });
+            var av = function (x, i) { return x[0] ? (x[i] / x[0]).toFixed(1) : '–'; }, col = { G: '#16a34a', E: '#94a3b8', P: '#c8102e' };
+            var rows = standings().rows.map(function (r) { return r.n; });
+            return '<div class="mt-card"><h4>Gols per partit (a favor / en contra)</h4><table class="mt-tb lg-tb"><tr><th>Equip</th><th>Casa GF</th><th>GC</th><th>Fora GF</th><th>GC</th></tr>' + rows.map(function (n) { var t = T[n]; return '<tr class="' + (n === OUR ? 'lg-us' : '') + '"><td>' + crest(n, 18) + esc(nm(n)) + '</td><td>' + av(t.H, 1) + '</td><td>' + av(t.H, 2) + '</td><td>' + av(t.A, 1) + '</td><td>' + av(t.A, 2) + '</td></tr>'; }).join('') + '</table><small style="color:#64748b;display:block;margin-top:6px">Mitjana de gols per partit jugant a casa i fora.</small></div>' +
+                '<div class="mt-card"><h4>Ratxa (últims 5 partits)</h4>' + rows.map(function (n) { var fm = T[n].form.slice(-5); return '<div style="display:flex;align-items:center;gap:8px;padding:4px 0">' + crest(n, 18) + '<span style="flex:1;' + (n === OUR ? 'font-weight:800' : '') + '">' + esc(nm(n)) + '</span>' + fm.map(function (c) { return '<span style="width:22px;height:22px;border-radius:6px;background:' + col[c] + ';color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center">' + c + '</span>'; }).join('') + '</div>'; }).join('') + '</div>';
+        };
         window.__lgSync = function (e) {
-            if (!e || !e.leagueKey || !e.match) return; var g = fixByKey(e.leagueKey); if (!g) return; var m = e.match; if (!m.goals.length && !(m.lineups || []).some(function (l) { return l.length; })) return;
+            if (!e || !e.leagueKey || !e.match) return; var g = fixByKey(e.leagueKey); if (!g) return; var cu = (bankState.leagueResults || {})[e.leagueKey]; if ((cu && cu.src !== 'c') || (!cu && LG.results[e.leagueKey])) return; var m = e.match; if (!m.goals.length && !(m.lineups || []).some(function (l) { return l.length; })) return;
             var us = 0, them = 0; m.goals.forEach(function (x) { if (x.who === '__rival__') them++; else us++; }); var home = g.home === OUR;
-            (bankState.leagueResults = bankState.leagueResults || {})[e.leagueKey] = { h: home ? us : them, a: home ? them : us, u: new Date().toISOString() };
+            (bankState.leagueResults = bankState.leagueResults || {})[e.leagueKey] = { h: home ? us : them, a: home ? them : us, u: new Date().toISOString(), src: 'c' };
         };
         window.__lgClick = function (t) {
             if (t.dataset.lj) { lgJ = +t.dataset.lj; return true; }
@@ -5334,6 +5426,19 @@ function doPost(e) {
         function sess(day) { return (bankState.sessions || []).filter(function (s) { return esIso(s.fields && s.fields.fecha) === day; }); }
         function sesName(s) { var f = s.fields || {}; return [f.equipo, f.sesion_num ? 'Sessió ' + f.sesion_num : '', f.fecha].filter(Boolean).join(' · '); }
         function items(day) { var e = evs(day), linked = e.map(function (x) { return x.sessionId; }), s = sess(day).filter(function (x) { return linked.indexOf(x.id) < 0; }); return { e: e, s: s }; }
+        window.__avui = function () {
+            var now = new Date(), td = iso(now), DNm = ['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'], MNm = ['gener', 'febrer', 'març', 'abril', 'maig', 'juny', 'juliol', 'agost', 'setembre', 'octubre', 'novembre', 'desembre'];
+            var day = td, it = items(day), future = false;
+            if (!it.e.length && !it.s.length) { for (var i = 1; i <= 60; i++) { var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i), k = iso(d), x = items(k); if (x.e.length || x.s.length) { day = k; it = x; future = true; break; } } }
+            var dd = new Date(day + 'T12:00:00'), when = future ? DNm[dd.getDay()] + ' ' + dd.getDate() + ' de ' + MNm[dd.getMonth()] : 'Avui · ' + DNm[dd.getDay()] + ' ' + dd.getDate() + ' de ' + MNm[dd.getMonth()];
+            var head = '<div style="display:flex;align-items:center;gap:8px"><span class="hc-ico" style="background:#0f172a"><i class="fa-solid fa-sun"></i></span><b>' + (future ? 'Properament' : 'Avui') + '</b><span class="hc-sub" style="margin-left:auto">' + esc(when) + '</span></div>';
+            if (!it.e.length && !it.s.length) return head + '<span class="hc-sub" style="margin-top:6px">No hi ha res programat els propers 60 dies.</span>';
+            var rows = it.e.map(function (e) { var c = TY[e.type] || TY.altre, mt = e.type === 'partit', sub = [e.time, e.place].filter(Boolean).join(' · ');
+                return '<div ' + (mt ? 'data-avm="' + esc(e.id) + '"' : '') + ' style="display:flex;align-items:center;gap:8px;padding:7px 8px;margin-top:6px;border-radius:10px;background:#f8fafc;border-left:4px solid ' + c[1] + '"><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">' + esc(label(e)) + '</div><div style="font-size:12px;color:#64748b">' + esc(c[0]) + (sub ? ' · ' + esc(sub) : '') + '</div></div>' + (mt ? '<span style="font-size:12px;font-weight:700;color:#c8102e">Obrir ›</span>' : '') + '</div>'; });
+            it.s.forEach(function (s) { rows.push('<div style="display:flex;align-items:center;gap:8px;padding:7px 8px;margin-top:6px;border-radius:10px;background:#f8fafc;border-left:4px solid #7c3aed"><div style="flex:1"><div style="font-weight:700;font-size:14px">Sessió desada</div><div style="font-size:12px;color:#64748b">' + esc(sesName(s)) + '</div></div></div>'); });
+            return head + rows.join('');
+        };
+        try { var _av = document.getElementById('home-avui'); if (_av) _av.innerHTML = window.__avui(); } catch (e) {}
         window.__calDot = function (day) { var it = items(day); if (it.e.some(function (x) { return x.type === 'partit'; })) return 'p'; if (it.e.length) return TY[it.e[0].type] ? TY[it.e[0].type][2] : 'o'; return it.s.length ? 'e' : ''; };
         function label(e) { return e.type === 'partit' ? 'vs ' + (e.rival || 'Rival') : (e.title || TY[e.type][0]); }
         function render() {
@@ -5392,6 +5497,9 @@ function doPost(e) {
             else if (b.dataset.open) { $('#cl-day').classList.remove('open'); root.classList.remove('open'); if (typeof loadSessionFromBank === 'function') loadSessionFromBank(b.dataset.open); try { document.body.classList.remove('home-open'); sessionStorage.setItem('mar_in_sheet', '1'); } catch (e) {} }
         };
         $('#cl-body').onclick = function (ev) { var d = ev.target.closest('[data-d]'), m = ev.target.closest('[data-m]'); if (d) openDay(d.dataset.d); else if (m) { ref = new Date(ref.getFullYear(), +m.dataset.m, 1); view = 'm'; $('#cl-view').value = 'm'; render(); } };
+        var swx = null, swy = null;
+        $('#cl-body').addEventListener('touchstart', function (e) { var t = e.touches[0]; swx = t.clientX; swy = t.clientY; }, { passive: true });
+        $('#cl-body').addEventListener('touchend', function (e) { if (swx == null) return; var t = e.changedTouches[0], dx = t.clientX - swx, dy = t.clientY - swy; swx = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6) step(dx < 0 ? 1 : -1); }, { passive: true });
         function step(n) { if (view === 'm') ref = new Date(ref.getFullYear(), ref.getMonth() + n, 1); else if (view === 'w') ref = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() + 7 * n); else ref = new Date(ref.getFullYear() + n, ref.getMonth(), 1); render(); }
         $('#cl-prev').onclick = function () { step(-1); }; $('#cl-next').onclick = function () { step(1); }; $('#cl-today').onclick = function () { ref = new Date(); render(); };
         $('#cl-view').onchange = function (e) { view = e.target.value; render(); }; $('#cl-close').onclick = function () { $('#cl-day').classList.remove('open'); root.classList.remove('open'); };
@@ -5437,7 +5545,7 @@ function doPost(e) {
             var m = M(e), s = score(e), R = roster(), L = m.lineups[qi], r = mins(e);
             var chips = R.map(function (n) { return '<button data-p="' + esc(n) + '" class="' + (L.indexOf(n) > -1 ? 'on' : '') + '">' + esc(n) + '</button>'; }).join('');
             var opts = '<option value="' + RIV + '">⚽ Rival</option>' + R.map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
-            return '<div class="mt-card"><h4>' + fmtD(e.date) + (e.place ? ' · ' + esc(e.place) : '') + '</h4><div class="mt-big">Margaritense ' + s[0] + ' – ' + s[1] + ' ' + esc(e.rival || 'Rival') + '</div><div class="mt-f"><button class="mt-btn" data-home="1">' + (m.home ? '🏠 Casa' : '🚌 Fora') + '</button></div></div>' +
+            return '<div class="mt-card"><h4>' + fmtD(e.date) + (e.place ? ' · ' + esc(e.place) : '') + '</h4><div class="mt-big">Margaritense ' + s[0] + ' – ' + s[1] + ' ' + esc(e.rival || 'Rival') + '</div>' + (window.__lgNote ? window.__lgNote(e, s) : '') + '<div class="mt-f"><button class="mt-btn" data-home="1">' + (m.home ? '🏠 Casa' : '🚌 Fora') + '</button></div></div>' +
                 window.__luHtml(e, qi, m, r) +
                 '<div class="mt-card"><h4>Gols</h4>' + (m.goals.map(function (g, i) { return '<div class="mt-item"><span><b>' + g.min + '\'</b> (Q' + qOf(g.min) + ') · ' + (g.who === RIV ? 'Rival' : esc(g.who)) + '</span><button data-dg="' + i + '">🗑</button></div>'; }).join('') || '<small>Cap gol anotat.</small>') +
                 '<div class="mt-f"><input id="g-min" type="number" min="1" max="48" placeholder="Min"><select id="g-who">' + opts + '</select><button data-ag="1">＋ Gol</button></div></div>' +
@@ -5451,9 +5559,9 @@ function doPost(e) {
             var b = $('#mt-body'), e = curId && (bankState.events || []).find(function (x) { return x.id === curId; });
             document.querySelectorAll('#mt-tabs button').forEach(function (t) { t.className = t.dataset.v === view ? 'on' : ''; }); $('#mt-tabs').style.display = view === 'detail' ? 'none' : 'flex'; $('#mt-back').style.display = view === 'detail' ? '' : 'none'; $('#mt-new').style.display = view === 'detail' ? 'none' : '';
             if (view === 'detail' && e) { $('#mt-title').textContent = 'vs ' + (e.rival || 'Rival'); b.innerHTML = detail(e); }
-            else if (view === 'table') { $('#mt-title').textContent = 'Classificació'; b.innerHTML = window.lgTable(); }
+            else if (view === 'table') { $('#mt-title').textContent = 'Classificació'; b.innerHTML = window.lgTable() + (window.__lgAna ? window.__lgAna() : ''); }
             else if (view === 'fix') { $('#mt-title').textContent = 'Jornades'; b.innerHTML = window.lgFix(); }
-            else if (view === 'stats') { $('#mt-title').textContent = 'Estadístiques dels jugadors'; b.innerHTML = stats(); } else { view = 'list'; $('#mt-title').textContent = 'Partits'; b.innerHTML = list(); }
+            else if (view === 'stats') { $('#mt-title').textContent = 'Estadístiques dels jugadors'; b.innerHTML = stats() + (window.__anaHtml ? window.__anaHtml() : ''); } else { view = 'list'; $('#mt-title').textContent = 'Competició'; b.innerHTML = list(); }
         }
         $('#mt-tabs').onclick = function (ev) { var t = ev.target.closest('button'); if (t) { view = t.dataset.v; render(); } };
         $('#mt-back').onclick = function () { view = 'list'; render(); }; $('#mt-close').onclick = function () { root.classList.remove('open'); };
@@ -5485,12 +5593,39 @@ function doPost(e) {
     })();
     </script>
 
+    <script id="an-js">
+    (function () {
+        'use strict'; try { if (typeof IS_READ_ONLY !== 'undefined' && IS_READ_ONLY) return; } catch (e) {}
+        var RIV = '__rival__';
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+        function qOf(min) { return Math.min(4, Math.max(1, Math.ceil((+min || 1) / 12))); }
+        window.__anaHtml = function () {
+            var ms = (bankState.events || []).filter(function (e) { return e.type === 'partit' && e.match; }), Q = [0, 1, 2, 3].map(function () { return { gf: 0, gc: 0 }; }), n = 0, GK = {}, P = {}, tot = { q: 0, gf: 0, gc: 0 };
+            ms.forEach(function (e) {
+                var m = e.match; if (!m.goals.length && !(m.lineups || []).some(function (l) { return l.length; })) return; n++;
+                m.goals.forEach(function (g) { var q = qOf(g.min) - 1; if (g.who === RIV) Q[q].gc++; else Q[q].gf++; });
+                for (var q = 0; q < 4; q++) { var L = (m.lineups || [])[q] || []; if (!L.length) continue;
+                    var gf = m.goals.filter(function (g) { return qOf(g.min) === q + 1 && g.who !== RIV; }).length, gc = m.goals.filter(function (g) { return qOf(g.min) === q + 1 && g.who === RIV; }).length;
+                    var gk = m.qs && m.qs[q] && m.qs[q].slots && m.qs[q].slots[0] && m.qs[q].slots[0].n; if (gk) { GK[gk] = GK[gk] || { q: 0, gf: 0, gc: 0 }; GK[gk].q++; GK[gk].gf += gf; GK[gk].gc += gc; }
+                    tot.q++; tot.gf += gf; tot.gc += gc; L.forEach(function (p) { P[p] = P[p] || { q: 0, gf: 0, gc: 0 }; P[p].q++; P[p].gf += gf; P[p].gc += gc; }); }
+            });
+            if (!n) return '<div class="mt-card"><h4>Anàlisi de gols</h4><small>Quan hi hagi partits amb gols i alineacions, aquí veuràs els gols per quart, els porters i els jugadors que hi eren quan es marca o s\'encaixa.</small></div>';
+            var f1 = function (x) { return (Math.round(x * 10) / 10).toFixed(1); };
+            var c1 = '<div class="mt-card"><h4>Gols per quart (' + n + ' partits)</h4><table class="mt-tb"><tr><th>Quart</th><th>A favor</th><th>En contra</th><th>Per partit (F / C)</th></tr>' + Q.map(function (x, i) { return '<tr><td>Q' + (i + 1) + '</td><td>' + x.gf + '</td><td>' + x.gc + '</td><td>' + f1(x.gf / n) + ' / ' + f1(x.gc / n) + '</td></tr>'; }).join('') + '</table></div>';
+            var gks = Object.keys(GK).sort(function (a, b) { return GK[b].q - GK[a].q; });
+            var c2 = '<div class="mt-card"><h4>Porters</h4>' + (gks.length ? '<table class="mt-tb"><tr><th>Porter</th><th>Quarts</th><th>Gols en contra</th><th>Per quart</th></tr>' + gks.map(function (k) { return '<tr><td>' + esc(k) + '</td><td>' + GK[k].q + '</td><td>' + GK[k].gc + '</td><td><b>' + f1(GK[k].gc / GK[k].q) + '</b></td></tr>'; }).join('') + '</table><small style="color:#64748b;display:block;margin-top:6px">Es compta el porter de la posició 1 de cada quart.</small>' : '<small>Cal tenir alineacions per quart amb porter.</small>') + '</div>';
+            var ps = Object.keys(P).sort(function (a, b) { return (P[b].gc / P[b].q) - (P[a].gc / P[a].q); });
+            var c3 = '<div class="mt-card"><h4>Qui hi és quan es marca o s\'encaixa</h4>' + (ps.length ? '<table class="mt-tb"><tr><th>Jugador</th><th>Q</th><th>GF/q</th><th>GC/q</th><th>GC/q sense</th></tr>' + ps.map(function (k) { var x = P[k], wq = tot.q - x.q, wgc = tot.gc - x.gc; return '<tr><td>' + esc(k) + '</td><td>' + x.q + '</td><td>' + f1(x.gf / x.q) + '</td><td><b>' + f1(x.gc / x.q) + '</b></td><td>' + (wq ? f1(wgc / wq) : '–') + '</td></tr>'; }).join('') + '</table><small style="color:#64748b;display:block;margin-top:6px">GF/q i GC/q: gols a favor i en contra per quart quan el jugador hi és. «Sense»: gols en contra per quart quan no hi és. Només es compten els quarts amb alineació.</small>' : '<small>Cal tenir alineacions per quart.</small>') + '</div>';
+            return c1 + c2 + c3 + '<div class="mt-card" style="background:#fffbeb;border-color:#fde68a"><small style="color:#92400e">Atenció: amb pocs partits una dada pot ser casualitat. Mira sempre quants quarts hi ha darrere abans de treure conclusions.</small></div>';
+        };
+    })();
+    </script>
     <script id="lu-js">
     (function () {
         'use strict'; try { if (typeof IS_READ_ONLY !== 'undefined' && IS_READ_ONLY) return; } catch (e) {}
         var FORMS = { '3-3-1': [[.2, .5, .8], [.2, .5, .8], [.5]], '2-4-1': [[.3, .7], [.12, .37, .63, .88], [.5]], '3-2-2': [[.2, .5, .8], [.33, .67], [.33, .67]], '2-3-2': [[.3, .7], [.2, .5, .8], [.33, .67]] }, YS = [.72, .47, .22], drag = null;
         function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-        function layout(f) { var s = [{ x: .5, y: .92 }]; (FORMS[f] || []).forEach(function (row, i) { row.forEach(function (x) { s.push({ x: x, y: YS[i] }); }); }); return s; }
+        function layout(f) { if (f === '2-4-1') return [{ x: .5, y: .92 }, { x: .3, y: .76 }, { x: .7, y: .76 }, { x: .14, y: .5 }, { x: .5, y: .62 }, { x: .5, y: .38 }, { x: .86, y: .5 }, { x: .5, y: .17 }]; var s = [{ x: .5, y: .92 }]; (FORMS[f] || []).forEach(function (row, i) { row.forEach(function (x) { s.push({ x: x, y: YS[i] }); }); }); return s; }
         function roster() { return (typeof playersState !== 'undefined' ? playersState : []).map(function (p) { return p && p.name; }).filter(function (n) { return n && /[A-Za-zÀ-ÿ]/.test(n); }); }
         function ensure(m, q) {
             m.qs = m.qs || []; while (m.qs.length < 4) m.qs.push(null); m.out = m.out || [];
