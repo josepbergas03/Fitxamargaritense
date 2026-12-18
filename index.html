@@ -511,7 +511,7 @@
         <button type="button" class="mi" onclick="openMatches('list')"><i class="fa-solid fa-trophy text-red-600"></i> Competició</button>
         <button type="button" class="mi" onclick="openCalendar()"><i class="fa-solid fa-calendar-days text-sky-600"></i> Calendari</button>
         <button type="button" class="mi" onclick="openBoard()"><i class="fa-solid fa-chess-board text-green-600"></i> Pissarra</button>
-        <button type="button" class="mi" onclick="appCheckVersion()"><i class="fa-solid fa-circle-info text-sky-600"></i> Versió v44 · comprova actualització</button>
+        <button type="button" class="mi" onclick="appCheckVersion()"><i class="fa-solid fa-circle-info text-sky-600"></i> Versió v45 · comprova actualització</button>
         <button type="button" class="mi" onclick="showErrLog()"><i class="fa-solid fa-bug text-slate-500"></i> Registre d'errors</button>
         <button type="button" class="mi" onclick="openDriveDiag()"><i class="fa-solid fa-stethoscope text-teal-600"></i> Diagnòstic del Drive</button>
         <button type="button" id="btn-pdf-drive" class="mi needs-sheet" onclick="generateAndSendPdfToDrive()" title="Genera el PDF de la fitxa, el desa automàticament al Google Drive i el descarrega" aria-label="Genera el PDF de la fitxa, el desa automàticament al Google Drive i el descarrega"><i class="fa-solid fa-file-pdf text-rose-600"></i> PDF al Drive</button>
@@ -4972,7 +4972,7 @@ function doPost(e) {
             });
             document.body.appendChild(d);
         }
-        var APP_VERSION = 'v44';
+        var APP_VERSION = 'v45';
         window.appCheckVersion = function () {
             appToast('Versió ' + APP_VERSION + ' · comprovant…');
             if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) { appToast('Versió ' + APP_VERSION); return; }
@@ -5708,11 +5708,31 @@ function doPost(e) {
         window.lgFix = function () {
             if (!lgJ) lgJ = curJ(); var fs = LG.fixtures.filter(function (g) { return g.j === lgJ; }).sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); }), rest = LG.rests.filter(function (r) { return r.j === lgJ; })[0];
             var chips = '<div class="lg-j">' + Array.from({ length: 15 }, function (_, i) { return '<button data-lj="' + (i + 1) + '" class="' + (i + 1 === lgJ ? 'on' : '') + '">J' + (i + 1) + '</button>'; }).join('') + '</div>';
-            return chips + fs.map(function (g) { var r = res(g), k = key(g), ours = g.home === OUR || g.away === OUR;
+            return impCard() + chips + fs.map(function (g) { var r = res(g), k = key(g), ours = g.home === OUR || g.away === OUR;
                 return '<div class="mt-card lgm" style="' + (ours ? 'border:2px solid #c8102e' : '') + '"><div class="tm"><span>' + crest(g.home) + '<b>' + esc(nm(g.home)) + '</b></span><span class="sc">' + (r ? r[0] : '–') + '</span></div><div class="tm"><span>' + crest(g.away) + '<b>' + esc(nm(g.away)) + '</b></span><span class="sc">' + (r ? r[1] : '–') + '</span></div>' +
                     '<small>' + fmt(g.date) + (g.time ? ' · ' + g.time : '') + ' · ' + esc(g.venue) + '</small><div class="ed"><input type="number" min="0" data-k="' + esc(k) + '" data-s="h" value="' + (r ? r[0] : '') + '"><span>–</span><input type="number" min="0" data-k="' + esc(k) + '" data-s="a" value="' + (r ? r[1] : '') + '"><button data-lgs="' + esc(k) + '">Desa</button>' + (ours ? '<button data-lgc="' + esc(k) + '" style="background:#c8102e">Crònica</button>' : (r ? '<button data-lgg="' + esc(k) + '" style="background:#0284c7">⚽ Gols' + (((bankState.leagueGoals || {})[k] || { g: [] }).g.length ? ' ✓' : '') + '</button>' : '')) + '</div></div>'; }).join('') +
                 (rest ? '<div class="mt-card" style="color:#64748b">Descansa: ' + crest(rest.rest) + esc(nm(rest.rest)) + '</div>' : '');
         };
+        var imp = null, DEF_URL = 'https://www.ffib.es/Fed/NPcd/NFG_CmpJornada?cod_primaria=1000110&CodCompeticion=23348730&CodGrupo=23698402&CodTemporada=22&CodJornada=10&Sch_Codigo_Delegacion=1';
+        function normT(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim(); }
+        function oldRes(k) { var cu = (bankState.leagueResults || {})[k]; return cu ? { r: [cu.h, cu.a], c: cu.src === 'c' } : (LG.results[k] ? { r: LG.results[k], c: false } : null); }
+        function parseFFIB(text) { var t = ' ' + normT(text) + ' ', rows = []; LG.fixtures.forEach(function (g) { var m = new RegExp(' ' + normT(g.home) + ' (\\d{1,2}) (\\d{1,2}) ' + normT(g.away) + ' ').exec(t); if (!m) return; var h_ = +m[1], a_ = +m[2]; if (h_ > 30 || a_ > 30) return; var k = key(g), o = oldRes(k), st = !o ? 'new' : (o.r[0] === h_ && o.r[1] === a_ ? 'same' : (o.c ? 'conf' : 'chg')); rows.push({ k: k, g: g, h: h_, a: a_, st: st }); }); return rows; }
+        function impCard() {
+            var u = ''; try { u = localStorage.getItem('mar_lg_url') || ''; } catch (e) {} var rows = imp && imp.rows, lab = { 'new': 'nou', chg: 'canvia', conf: 'difereix de la crònica', same: 'ja hi és' };
+            return '<details class="mt-card" ' + (imp ? 'open' : '') + '><summary style="font-weight:800;cursor:pointer">🔄 Importa resultats de la FFIB</summary><div class="mt-f"><input id="lg-url" style="flex:1;min-width:0" placeholder="Enllaç de la jornada (ffib.es)" value="' + esc(u || DEF_URL) + '"></div><div class="mt-f"><button data-lgi="url" style="background:#0284c7;color:#fff;border-radius:10px;padding:9px 12px">Llegeix l\'enllaç</button></div>' +
+                '<div class="mt-f"><textarea id="lg-paste" rows="3" style="width:100%" placeholder="Si l\'enllaç no funciona: obre la pàgina, copia’n el text i enganxa’l aquí"></textarea><button data-lgi="txt" style="background:#475569;color:#fff;border-radius:10px;padding:9px 12px">Analitza el text</button></div>' +
+                (imp ? '<div style="margin-top:8px;font-size:13px;color:#334155">' + esc(imp.msg || '') + '</div>' + (rows && rows.length ? rows.map(function (r, i) { return '<label style="display:flex;gap:8px;align-items:center;padding:5px 0;font-size:13px;' + (r.st === 'same' ? 'opacity:.5' : '') + '"><input type="checkbox" data-lgx="' + i + '" ' + (r.st === 'new' || r.st === 'chg' ? 'checked' : '') + (r.st === 'same' ? ' disabled' : '') + '> J' + r.g.j + ' · ' + esc(nm(r.g.home)) + ' <b>' + r.h + ' - ' + r.a + '</b> ' + esc(nm(r.g.away)) + ' <i style="color:#64748b">(' + lab[r.st] + ')</i></label>'; }).join('') + '<div class="mt-f"><button data-lgi="apply" style="background:#16a34a;color:#fff;border-radius:10px;padding:9px 12px">Aplica els marcats</button><button data-lgi="cancel" style="background:#e2e8f0;border-radius:10px;padding:9px 12px">Descarta</button></div>' : '') : '') + '</details>';
+        }
+        async function impRun(mode) {
+            var msg = function (m, rows) { imp = { msg: m, rows: rows || [] }; if (window.__mt && window.__mt.render) window.__mt.render(); }, text = '';
+            if (mode === 'txt') { text = (document.getElementById('lg-paste') || {}).value || ''; if (text.trim().length < 20) { msg('Enganxa primer el text de la pàgina.'); return; } }
+            else { var u = ((document.getElementById('lg-url') || {}).value || '').trim(); if (!/^https:\/\/(www\.)?ffib\.es\//i.test(u)) { msg('L\'enllaç ha de ser de ffib.es.'); return; } try { localStorage.setItem('mar_lg_url', u); } catch (e) {}
+                var url = typeof getDriveUrl === 'function' ? getDriveUrl() : ''; if (!url) { msg('Cal tenir el Drive connectat (l\'Apps Script llegeix la pàgina).'); return; } msg('Llegint la pàgina de la FFIB…');
+                try { var r = await fetch(url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'ffib_pagina', url: u }) }), d = await r.json(); if (d.status !== 'ok') { msg(d.message === 'host_no_permes' ? 'Només es poden llegir enllaços de ffib.es.' : 'No he pogut obrir l\'enllaç (' + (d.message || 'error') + (d.detail ? ': ' + String(d.detail).slice(0, 120) : '') + '). Fes servir el quadre de text: obre la pàgina, copia’n el text i enganxa’l.'); return; } text = d.text || ''; }
+                catch (e) { msg('No he pogut contactar amb l\'Apps Script (cal haver-lo actualitzat). Fes servir el quadre de text.'); return; } }
+            var rows = parseFFIB(text); if (!rows.length) { msg('No he trobat cap resultat que coincideixi amb els partits de la lliga. ' + (mode === 'url' ? 'Pot ser que la pàgina carregui els resultats amb JavaScript: copia’n el text i enganxa’l al quadre.' : 'Comprova que has copiat els partits amb els marcadors.')); return; }
+            var nn = rows.filter(function (x) { return x.st === 'new' || x.st === 'chg'; }).length; msg(rows.length + ' partits trobats · ' + nn + ' per aplicar. Revisa-ho abans de confirmar.', rows);
+        }
         function fixByKey(k) { return LG.fixtures.filter(function (g) { return key(g) === k; })[0]; }
         function evId(g) { return 'evlg_' + g.j + '_' + TM[g.home].slug + '_' + TM[g.away].slug; }
         window.__lgVirtual = function (day) {
@@ -5794,6 +5814,7 @@ function doPost(e) {
             return '<div class="mt-card"><h4>Gols per quart de cada equip</h4><table class="mt-tb lg-tb"><tr><th>Equip</th><th>PJ</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th></tr>' + rows.map(function (n) { var t = T[n]; return '<tr class="' + (n === OUR ? 'lg-us' : '') + '"><td>' + crest(n, 18) + esc(nm(n)) + '</td><td>' + t.n + '</td>' + [0, 1, 2, 3].map(function (q) { return '<td>' + t.F[q] + '–' + t.C[q] + '</td>'; }).join('') + '</tr>'; }).join('') + '</table><small style="color:#64748b;display:block;margin-top:6px">Gols a favor – en contra en cada quart. Només es compten els partits amb crònica completa (els gols apuntats coincideixen amb el resultat). Amb pocs partits, no en treguis conclusions.</small></div>';
         };
         window.__lgClick = function (t) {
+            if (t.dataset.lgi) { var m = t.dataset.lgi; if (m === 'cancel') { imp = null; return true; } if (m === 'apply') { var n = 0; if (imp && imp.rows) document.querySelectorAll('[data-lgx]').forEach(function (c) { if (!c.checked) return; var r = imp.rows[+c.dataset.lgx]; if (!r) return; (bankState.leagueResults = bankState.leagueResults || {})[r.k] = { h: r.h, a: r.a, u: new Date().toISOString(), src: 'ffib' }; n++; }); imp = null; persist(); if (window.__mediaToast) window.__mediaToast(n + ' resultats aplicats'); return true; } impRun(m); return false; }
             if (t.dataset.lgg) { openGoals(t.dataset.lgg); return true; }
             if (t.dataset.lj) { lgJ = +t.dataset.lj; return true; }
             if (t.dataset.lgs) { var k = t.dataset.lgs, ins = document.querySelectorAll('[data-k="' + k.replace(/"/g, '\\"') + '"]'), h = ins[0].value, a = ins[1].value;
